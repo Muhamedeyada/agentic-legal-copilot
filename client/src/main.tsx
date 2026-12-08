@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { LocaleProvider } from "./locale";
 import { ThemeProvider } from "./context/ThemeContext";
+import { AuthProvider } from "./context/AuthContext";
 import "./index.css";
 
 const root = document.getElementById("root");
@@ -16,7 +17,9 @@ createRoot(root).render(
     <BrowserRouter>
       <ThemeProvider>
         <LocaleProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </LocaleProvider>
       </ThemeProvider>
     </BrowserRouter>

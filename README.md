@@ -49,7 +49,7 @@ client (Vite :5173 / Docker nginx :3000)
     ← infrastructure/  mock/hosted/local completion, file corpus, SQLite stores (data/runtime/app.db)
 ```
 
-**Honest limits:** hosted and local completions call any OpenAI-compatible `/chat/completions` endpoint (JSON mode, real `usage` tokens); without a key the mock adapter returns deterministic schema-valid JSON with estimated tokens (~4 chars/token). Retrieval is **hybrid**: BM25 + 256-dim hashed embeddings, fused with RRF (k=60), over in-memory candidate pools; the hashed embedding is a deterministic stand-in, not a semantic model, so the lexical floor decides refusals. There is no persistent vector index (the `VectorStorePort` adapter is still a stub). Uploads accept **PDF, DOCX, TXT and MD** (server-side extraction; scanned PDFs without a text layer are rejected, no OCR). Auth is **static bearer tokens** (analyst / counsel); the demo client ships both tokens in its bundle, so it is not real identity.
+**Honest limits:** hosted and local completions call any OpenAI-compatible `/chat/completions` endpoint (JSON mode, real `usage` tokens); without a key the mock adapter returns deterministic schema-valid JSON with estimated tokens (~4 chars/token). Retrieval is **hybrid**: BM25 + 256-dim hashed embeddings, fused with RRF (k=60), over in-memory candidate pools; the hashed embedding is a deterministic stand-in, not a semantic model, so the lexical floor decides refusals. There is no persistent vector index (the `VectorStorePort` adapter is still a stub). Uploads accept **PDF, DOCX, TXT and MD** (server-side extraction; scanned PDFs without a text layer are rejected, no OCR). Auth is **email/password accounts** stored in SQLite (`users` table) with HS256 JWTs; roles remain analyst vs counsel for the HITL gate. Static demo bearer tokens still work for labs/tests, but the client no longer ships them.
 
 ---
 
@@ -149,11 +149,11 @@ From `server/src/infrastructure/config.ts` and the Vite client:
 | `MAX_UPLOAD_MB` | File upload size cap (default 10); HTTP 413 |
 | `PERSISTENCE` | `sqlite` (default): runs, traces, approvals, audit trail and uploads survive restarts; `memory`: they don't |
 | `DATABASE_URL` | SQLite file; empty → `data/runtime/app.db` (relative paths resolve against the repo root) |
-| `DEMO_API_TOKEN` | Analyst bearer token (default `demo-analyst-token` outside production) |
-| `COUNSEL_TOKEN` | Counsel bearer token for approve / reject / edit (default `demo-counsel-token` outside production) |
+| `JWT_SECRET` | HS256 secret for user session JWTs (required in production) |
+| `DEMO_API_TOKEN` | Legacy analyst bearer token for labs/tests (default `demo-analyst-token` outside production) |
+| `COUNSEL_TOKEN` | Legacy counsel bearer token for labs/tests (default `demo-counsel-token` outside production) |
 | `VITE_API_URL` | Client API prefix; **empty** under Docker nginx |
 | `VITE_DEFAULT_LOCALE` | First paint locale |
-| `VITE_API_TOKEN` / `VITE_COUNSEL_TOKEN` | Tokens the client sends; must match the server values |
 
 `.env.example` also lists embedding / Chroma / Qdrant placeholders for a later phase. **This process does not start those services.**
 
@@ -163,11 +163,14 @@ From `server/src/infrastructure/config.ts` and the Vite client:
 
 Full contract: [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.0; `npx @redocly/cli lint docs/openapi.yaml`). A unit test calls every documented operation against the app, so the spec cannot list a route that does not exist.
 
-All routes except health need `Authorization: Bearer <token>` (401 otherwise). Approval routes need the counsel token (403 otherwise). Any route: 429 when rate-limited; a `text` field over `MAX_UPLOAD_CHARS` → 413.
+All routes except health and `/api/auth/register|login` need `Authorization: Bearer <jwt-or-legacy-token>` (401 otherwise). Approval routes need a counsel role (403 otherwise). Any route: 429 when rate-limited; a `text` field over `MAX_UPLOAD_CHARS` → 413.
 
 | Method | Path | |
 | --- | --- | --- |
 | `GET` | `/health`, `/api/health` | `{ status, variant: "D1T1" }` — no auth |
+| `POST` | `/api/auth/register` | `{ email, password, displayName, role }` → **201** `{ token, user }` |
+| `POST` | `/api/auth/login` | `{ email, password }` → `{ token, user }` |
+| `GET` | `/api/auth/me` | Current user from bearer JWT |
 | `GET` | `/api/contracts` | Corpus + uploads |
 | `GET` | `/api/contracts/:id` | Full text |
 | `POST` | `/api/contracts/upload` | JSON `{ title, language, text }` → **201** (personal data redacted) |
@@ -206,9 +209,9 @@ Do not demo on real client agreements.
 
 The client deploys to Vercel from `vercel.json` (build `npm run build -w client`, output `client/dist`, SPA fallback). `/api/*` and `/health` are rewritten to the Express API, which runs as one container from `server/Dockerfile` on Render, Railway or Fly. It can't run as Vercel Functions as-is, because a review run is held in process memory across requests.
 
-1. Deploy the API container and set `DEMO_API_TOKEN`, `COUNSEL_TOKEN` and `RATE_LIMIT_PER_MINUTE=600`.
+1. Deploy the API container and set `JWT_SECRET`, `DEMO_API_TOKEN`, `COUNSEL_TOKEN` and `RATE_LIMIT_PER_MINUTE=600`.
 2. Replace `YOUR-API-HOST.onrender.com` in `vercel.json` with the API origin and commit.
-3. Vercel → **Add New → Project** → import this repository, set `VITE_API_TOKEN` / `VITE_COUNSEL_TOKEN` to the same values, deploy. Each push to `main` then deploys production and each PR gets a preview.
+3. Vercel → **Add New → Project** → import this repository and deploy. Users sign up in the UI; no client-side API tokens are required. Each push to `main` then deploys production and each PR gets a preview.
 4. Replace `YOUR-PROJECT.vercel.app` in the badge above.
 
 Full steps, verification and the direct-to-API fallback: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

@@ -43,6 +43,7 @@ const app: Express = createApp({
   catalog: services.catalog,
   rag: services.rag,
   ingest: services.ingest,
+  auth: services.auth,
 });
 
 export { app, services, config, createApp };

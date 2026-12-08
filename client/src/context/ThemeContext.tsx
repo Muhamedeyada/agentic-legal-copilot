@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type Theme = "light" | "dark";
 
-/** Shared with the pre-paint script in index.html, which applies the class before React mounts. */
 export const THEME_STORAGE_KEY = "app-theme";
 
 interface ThemeContextValue {

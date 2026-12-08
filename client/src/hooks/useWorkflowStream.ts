@@ -43,7 +43,6 @@ export function useWorkflowStream(runId: string | null) {
     setLiveTokens(0);
     setLiveMemo(emptyMemo);
 
-    // Token chunks arrive faster than the screen refreshes; append them once per frame.
     let pending: LiveMemo = { ...emptyMemo };
     let frame = 0;
     const flushTokens = (): void => {

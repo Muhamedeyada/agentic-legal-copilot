@@ -68,11 +68,13 @@ function orchestratorOn(db: SqliteDatabase) {
 describe("openDatabase", () => {
   it("creates the file and parent folders, and migrates once", () => {
     const db = connect();
-    expect(db.pragma("user_version", { simple: true })).toBe(1);
+    expect(db.pragma("user_version", { simple: true })).toBe(2);
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all();
-    expect(tables).toEqual(expect.arrayContaining(["approval_audit", "approvals", "run_traces", "runs", "uploads"]));
+    expect(tables).toEqual(
+      expect.arrayContaining(["approval_audit", "approvals", "run_traces", "runs", "uploads", "users"]),
+    );
     const again = restart();
-    expect(again.pragma("user_version", { simple: true })).toBe(1);
+    expect(again.pragma("user_version", { simple: true })).toBe(2);
   });
 });
 

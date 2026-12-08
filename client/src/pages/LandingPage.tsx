@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { copy } from "../copy";
 import { useLocale } from "../locale";
+import { useAuth } from "../context/AuthContext";
 import { AppChrome } from "../components/AppChrome";
 import { BrandMark } from "../components/BrandMark";
 import { useEffect, useState } from "react";
@@ -18,6 +19,8 @@ const FLOW = [
 export function LandingPage() {
   const { locale } = useLocale();
   const t = copy[locale];
+  const auth = useAuth();
+  const startPath = auth.user ? "/review/select" : "/signup";
   const [health, setHealth] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -27,35 +30,55 @@ export function LandingPage() {
   return (
     <div className="app-shell landing-shell print:hidden">
       <AppChrome health={health} />
-      <main className="landing-main">
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <div className="landing-brand-row">
-              <BrandMark size={44} />
+
+      <section className="landing-hero-bleed" aria-label={t.landTitle}>
+        <img
+          className="landing-hero-media"
+          src="/counsel-desk.jpg"
+          alt={t.landHeroAlt}
+          width={1600}
+          height={900}
+        />
+        <div className="landing-hero-veil" aria-hidden="true" />
+        <div className="landing-hero-content">
+          <div className="landing-hero-brand">
+            <BrandMark size={48} />
+            <div>
               <p className="landing-kicker">{t.variant}</p>
+              <h1 className="landing-title">{t.landTitle}</h1>
             </div>
-            <h1 className="landing-title">{t.landTitle}</h1>
-            <p className="landing-tagline">{t.landTagline}</p>
-            <p className="landing-lede">{t.landLede}</p>
-            <div className="landing-cta-row">
-              <Link to="/review/select" className={accentBtn}>
-                {t.landCtaStart}
+          </div>
+          <p className="landing-tagline">{t.landTagline}</p>
+          <p className="landing-lede">{t.landLede}</p>
+          <div className="landing-cta-row">
+            <Link to={startPath} className={`${accentBtn} landing-cta-primary`}>
+              {auth.user ? t.landCtaStart : t.navSignup}
+            </Link>
+            {!auth.user ? (
+              <Link to="/login" className={`${secondaryBtn} landing-cta-secondary`}>
+                {t.navLogin}
               </Link>
-              <a href="#how-it-works" className={secondaryBtn}>
+            ) : (
+              <a href="#how-it-works" className={`${secondaryBtn} landing-cta-secondary`}>
                 {t.landCtaHow}
               </a>
-            </div>
-            <p className="landing-disclaimer">{t.landDisclaimer}</p>
+            )}
           </div>
-          <aside className="landing-hero-panel" aria-label={t.landPanelLabel}>
-            <p className="landing-panel-title">{t.landPanelTitle}</p>
-            <ul className="landing-panel-list">
-              <li>{t.landPanel1}</li>
-              <li>{t.landPanel2}</li>
-              <li>{t.landPanel3}</li>
-              <li>{t.landPanel4}</li>
-            </ul>
-          </aside>
+          <p className="landing-disclaimer">{t.landDisclaimer}</p>
+        </div>
+      </section>
+
+      <main className="landing-main">
+        <section className="landing-section" aria-label={t.landPanelLabel}>
+          <div className="landing-section-head">
+            <h2 className="landing-section-title">{t.landPanelTitle}</h2>
+          </div>
+          <ul className="landing-scope-list">
+            <li>{t.landPanel1}</li>
+            <li>{t.landPanel2}</li>
+            <li>{t.landPanel3}</li>
+            <li>{t.landPanel4}</li>
+          </ul>
         </section>
 
         <section id="how-it-works" className="landing-section">
@@ -73,7 +96,11 @@ export function LandingPage() {
                   <h3 className="landing-flow-title">{t[step.titleKey]}</h3>
                   <p className="landing-flow-body">{t[step.bodyKey]}</p>
                 </div>
-                <Link to={step.path} className={`${secondaryBtn} landing-flow-cta`}>
+                <Link
+                  to={auth.user ? step.path : "/login"}
+                  state={auth.user ? undefined : { from: step.path }}
+                  className={`${secondaryBtn} landing-flow-cta`}
+                >
                   {t.landOpenStep} {step.num}
                 </Link>
               </li>
@@ -105,8 +132,8 @@ export function LandingPage() {
         <section className="landing-footer-cta">
           <h2 className="landing-section-title">{t.landReadyTitle}</h2>
           <p className="landing-section-lede">{t.landReadyLede}</p>
-          <Link to="/review/select" className={`${primaryBtn} landing-footer-btn`}>
-            {t.landCtaStart}
+          <Link to={startPath} className={`${primaryBtn} landing-footer-btn`}>
+            {auth.user ? t.landCtaStart : t.navSignup}
           </Link>
         </section>
       </main>
