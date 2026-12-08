@@ -7,6 +7,7 @@ import type { RunEventBus } from "../../application/orchestration/event-bus.js";
 import type { ContractCatalogPort } from "../../domain/ports/contract-catalog.port.js";
 import type { DirectRagUseCase } from "../../application/chat/direct-rag.js";
 import type { IngestDocumentUseCase } from "../../application/ingestion/ingest-document.js";
+import type { AuthServices } from "../../infrastructure/composition.js";
 import { healthRouter } from "./routes/health.js";
 import { sseRouter } from "./routes/sse.js";
 import { reviewsRouter } from "./routes/reviews.js";
@@ -15,6 +16,7 @@ import { authenticate } from "./middleware/auth.js";
 import { contractsRouter } from "./routes/contracts.js";
 import { chatRouter } from "./routes/chat.js";
 import { workflowRouter } from "./routes/workflow.js";
+import { authRouter } from "./routes/auth.js";
 
 export interface HttpDeps {
   readonly config: AppConfig;
@@ -24,6 +26,7 @@ export interface HttpDeps {
   readonly catalog: ContractCatalogPort;
   readonly rag: DirectRagUseCase;
   readonly ingest: IngestDocumentUseCase;
+  readonly auth: AuthServices;
 }
 
 export function parseOrigins(raw: string): string | string[] {
@@ -61,7 +64,19 @@ export function createApp(deps: HttpDeps): Express {
 
   app.use("/health", healthRouter(deps.config));
   app.use("/api/health", healthRouter(deps.config));
-  const auth = authenticate(deps.config);
+  app.use(
+    "/api/auth",
+    authRouter(deps.auth, {
+      analystToken: deps.config.analystToken,
+      counselToken: deps.config.counselToken,
+    }),
+  );
+
+  const auth = authenticate({
+    analystToken: deps.config.analystToken,
+    counselToken: deps.config.counselToken,
+    tokens: deps.auth.tokens,
+  });
   app.use("/events", auth, sseRouter());
   app.use("/reviews", auth, reviewsRouter(deps.orchestrator, deps.counselGate));
   app.use("/api/contracts", auth, contractsRouter(deps.catalog, deps.ingest, { maxUploadBytes: deps.config.maxUploadBytes }));
