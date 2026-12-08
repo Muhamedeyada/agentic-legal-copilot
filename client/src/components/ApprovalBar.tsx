@@ -33,20 +33,20 @@ export function ApprovalBar({
   return (
     <div className="ws-action-bar space-y-2.5" aria-label={t.gate}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold tracking-widest text-muted uppercase">{t.gate}</span>
+        <span className="type-kicker text-muted">{t.gate}</span>
         {approved ? (
-          <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${approvedBadge}`}>
+          <span className={`type-caption inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-bold ${approvedBadge}`}>
             <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m5 12.5 4.5 4.5L19 7.5" />
             </svg>
             {t.completed}
           </span>
         ) : rejected ? (
-          <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tone.danger.box} ${tone.danger.text}`}>{t.rejected}</span>
+          <span className={`type-caption rounded-md px-2 py-0.5 font-bold ${tone.danger.box} ${tone.danger.text}`}>{t.rejected}</span>
         ) : failed ? (
-          <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tone.danger.box} ${tone.danger.text}`}>{t.failed}</span>
+          <span className={`type-caption rounded-md px-2 py-0.5 font-bold ${tone.danger.box} ${tone.danger.text}`}>{t.failed}</span>
         ) : awaiting ? (
-          <span className={`gate-glow inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold ${tone.warning.box} ${tone.warning.text}`}>
+          <span className={`type-caption gate-glow inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-bold ${tone.warning.box} ${tone.warning.text}`}>
             <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-amber-500" />
             {t.waiting}
           </span>
@@ -57,14 +57,14 @@ export function ApprovalBar({
         <label className="block">
           <span className="sr-only">{t.rejectReason}</span>
           <input
-            className={`${fieldClass} mt-0 py-1.5 text-xs`}
+            className={`${fieldClass} type-ui mt-0 py-1.5`}
             value={reason}
             placeholder={t.rejectReason}
             onChange={(e) => onReasonChange(e.target.value)}
           />
         </label>
       ) : (
-        <p className="text-[11px] leading-snug text-muted">{approved || rejected || failed ? "" : t.gateLocked}</p>
+        <p className="type-caption leading-snug text-muted">{approved || rejected || failed ? "" : t.gateLocked}</p>
       )}
 
       <div className="grid grid-cols-3 gap-1.5">

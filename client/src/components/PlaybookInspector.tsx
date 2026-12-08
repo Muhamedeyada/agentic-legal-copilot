@@ -108,13 +108,13 @@ export function PlaybookInspector({
         <header className="border-b border-line px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
+              <p className="type-kicker text-muted">
                 {t.inspectorKicker}
               </p>
-              <h2 id={titleId} className="mt-1 text-lg font-semibold tracking-tight text-ink">
+              <h2 id={titleId} className="type-subtitle mt-1 tracking-tight text-ink">
                 {t.category[finding.category]}
               </h2>
-              <p className="mt-0.5 text-xs text-muted">{playbookTitle(finding.category, locale)}</p>
+              <p className="type-caption mt-0.5 text-muted">{playbookTitle(finding.category, locale)}</p>
             </div>
             <button ref={closeRef} type="button" className={iconBtn} onClick={onClose} aria-label={t.closeInspector}>
               ×
@@ -122,11 +122,11 @@ export function PlaybookInspector({
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <SimilarityMeter percent={score} label={t.similarity} hint={t.similarityHint} />
-            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${severityBadge[finding.severity]}`}>
+            <span className={`type-caption inline-flex rounded-full px-2.5 py-0.5 font-semibold ${severityBadge[finding.severity]}`}>
               {t.severity[finding.severity]}
             </span>
             {finding.omitted ? (
-              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tone.danger.box} ${tone.danger.text}`}>
+              <span className={`type-caption inline-flex rounded-full px-2.5 py-0.5 font-semibold ${tone.danger.box} ${tone.danger.text}`}>
                 {t.omission}
               </span>
             ) : null}
@@ -141,14 +141,14 @@ export function PlaybookInspector({
                 <p className="mt-3 text-sm leading-relaxed text-muted">{t.missingClause}</p>
               ) : (
                 <div className="contract-body mt-3 text-sm leading-7 text-ink">
-                  <p className="mb-2 text-[11px] font-semibold text-muted">{clause.heading}</p>
+                  <p className="type-caption mb-2 font-semibold text-muted">{clause.heading}</p>
                   <p>
                     <HighlightedText spans={contractSpans} />
                   </p>
                 </div>
               )}
               {finding.rationale ? (
-                <p className="mt-4 rounded-lg border border-line bg-surface-muted px-3 py-2 text-xs leading-5 text-body">
+                <p className="type-label mt-4 rounded-lg border border-line bg-surface-muted px-3 py-2 text-body">
                   {finding.rationale}
                 </p>
               ) : null}
@@ -159,12 +159,12 @@ export function PlaybookInspector({
                 <HighlightedText spans={playbookSpans} />
               </div>
               <div className={`mt-4 rounded-lg px-3 py-2.5 ${tone.success.box}`}>
-                <p className={`text-[10px] font-semibold tracking-wide uppercase ${tone.success.text}`}>{t.fallback}</p>
-                <p className="mt-1 text-sm leading-6 text-emerald-950 dark:text-emerald-100">{golden}</p>
+                <p className={`type-kicker ${tone.success.text}`}>{t.fallback}</p>
+                <p className="type-ui mt-1 text-emerald-950 dark:text-emerald-100">{golden}</p>
               </div>
               <div className="mt-3">
-                <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">{t.guidance}</p>
-                <p className="mt-1 text-sm leading-6 text-body">{playbookGuidance(finding.category, locale)}</p>
+                <p className="type-kicker text-muted">{t.guidance}</p>
+                <p className="type-ui mt-1 text-body">{playbookGuidance(finding.category, locale)}</p>
               </div>
             </section>
           </div>
@@ -204,7 +204,7 @@ function SimilarityMeter({ percent, label, hint }: { percent: number; label: str
   return (
     <div className="min-w-[11rem] flex-1 rounded-lg border border-line bg-surface-muted px-3 py-2" title={hint}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[10px] font-semibold tracking-wide text-muted uppercase">{label}</span>
+        <span className="type-kicker text-muted">{label}</span>
         <span className={`text-sm font-semibold tabular-nums ${textTone}`}>{percent}%</span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">

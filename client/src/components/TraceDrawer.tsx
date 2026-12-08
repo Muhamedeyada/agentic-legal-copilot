@@ -26,32 +26,32 @@ export function TraceDrawer({
 
   if (inline) {
     return (
-      <div className="p-3 space-y-3">
+      <div className="space-y-3 p-3">
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{t.runId}</p>
-            <p className="mt-0.5 truncate font-mono text-[11px] text-ink">{snapshot?.runId ?? "—"}</p>
+            <p className="type-kicker text-muted">{t.runId}</p>
+            <p className="type-caption mt-0.5 truncate font-mono text-ink">{snapshot?.runId ?? "—"}</p>
           </div>
           <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{t.tokens}</p>
-            <p className="mt-0.5 font-mono text-[11px] text-ink">{tokens.toLocaleString()}</p>
+            <p className="type-kicker text-muted">{t.tokens}</p>
+            <p className="type-caption mt-0.5 font-mono text-ink">{tokens.toLocaleString()}</p>
           </div>
           <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{t.tools}</p>
-            <p className="mt-0.5 font-mono text-[11px] text-ink">{tools.length}</p>
+            <p className="type-kicker text-muted">{t.tools}</p>
+            <p className="type-caption mt-0.5 font-mono text-ink">{tools.length}</p>
           </div>
           <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{t.latency}</p>
-            <p className="mt-0.5 font-mono text-[11px] text-ink">{latency}ms</p>
+            <p className="type-kicker text-muted">{t.latency}</p>
+            <p className="type-caption mt-0.5 font-mono text-ink">{latency}ms</p>
           </div>
         </div>
 
         {traces.length === 0 ? (
-          <p className="text-sm text-muted">{t.traceHint}</p>
+          <p className="type-ui text-muted">{t.traceHint}</p>
         ) : (
           <ol className="space-y-1.5">
             {traces.map((tr, i) => (
-              <li key={`${tr.at}-${i}`} className="rounded-lg border border-line bg-surface-muted px-2.5 py-2 font-mono text-[11px] text-body">
+              <li key={`${tr.at}-${i}`} className="type-caption rounded-lg border border-line bg-surface-muted px-2.5 py-2 font-mono text-body">
                 <span className="text-muted">{tr.at}</span>
                 {" · "}
                 <span className="font-semibold text-ink">{tr.step}</span>
@@ -79,17 +79,25 @@ export function TraceDrawer({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="text-[12px] font-semibold text-ink">{t.trace}</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted">
-          <span>{t.runId}: {snapshot?.runId ?? "—"}</span>
-          <span>{t.tokens}: {tokens}</span>
-          <span>{t.tools}: {tools.length}</span>
-          <span>{t.latency}: {latency}ms</span>
+        <span className="type-label text-ink">{t.trace}</span>
+        <span className="type-caption flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-muted">
+          <span>
+            {t.runId}: {snapshot?.runId ?? "—"}
+          </span>
+          <span>
+            {t.tokens}: {tokens}
+          </span>
+          <span>
+            {t.tools}: {tools.length}
+          </span>
+          <span>
+            {t.latency}: {latency}ms
+          </span>
         </span>
       </button>
       {open ? (
-        <div className="max-h-52 overflow-y-auto border-t border-line px-4 py-3 text-sm">
-          <ol className="space-y-2 font-mono text-[11px] text-body">
+        <div className="type-ui max-h-52 overflow-y-auto border-t border-line px-4 py-3">
+          <ol className="type-caption space-y-2 font-mono text-body">
             {traces.length === 0 ? (
               <li>{t.traceHint}</li>
             ) : (
