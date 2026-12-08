@@ -60,15 +60,15 @@ export function DocumentCanvas({
     <>
       <div className="ws-section-header">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-xs font-semibold text-ink">{selected?.title ?? t.noContract}</span>
+          <span className="type-label truncate text-ink">{selected?.title ?? t.noContract}</span>
           {streaming ? (
-            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
-              <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            <span className="type-caption flex shrink-0 items-center gap-1.5 font-medium text-[var(--color-forest)] dark:text-[#7eb59d]">
+              <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-forest)]" />
               {t.active}
             </span>
           ) : null}
         </div>
-        <div className="flex shrink-0 rounded-lg bg-surface-sunken p-0.5 text-[11px] font-semibold" role="tablist">
+        <div className="type-caption flex shrink-0 rounded-lg bg-surface-sunken p-0.5 font-semibold" role="tablist">
           {(["document", "redlines"] as const).map((m) => (
             <button
               key={m}
@@ -93,12 +93,12 @@ export function DocumentCanvas({
             <RedlineViewer t={t} locale={locale} findings={findings} clauses={clauses} />
           </div>
         ) : !selected ? (
-          <p className="p-8 text-center text-sm text-muted">{t.noContract}</p>
+          <p className="type-ui p-8 text-center text-muted">{t.noContract}</p>
         ) : (
           <article className="doc-canvas contract-body mx-auto max-w-3xl" dir={documentDir} lang={selected.language}>
-            <h1 className="mb-6 text-lg font-semibold tracking-tight text-ink">{selected.title}</h1>
+            <h1 className="type-subtitle mb-6 tracking-tight text-ink">{selected.title}</h1>
             {clauses.length === 0 ? (
-              <pre className="whitespace-pre-wrap font-[inherit] text-[15px] leading-8 text-ink">{selected.text}</pre>
+              <pre className="type-prose whitespace-pre-wrap font-[inherit] text-ink">{selected.text}</pre>
             ) : (
               <div className="space-y-1">
                 {clauses.map((c) => (
@@ -143,11 +143,11 @@ function ClauseBlock({
       lang={clause.language === "mixed" ? undefined : clause.language}
       aria-label={heading}
       className={`scroll-mt-14 rounded-e-lg border-s-4 py-2.5 ps-4 pe-2 transition-colors duration-150 ${rail} ${
-        focused ? "bg-indigo-50/70 dark:bg-indigo-950/30" : top ? "hover:bg-surface-muted" : ""
+        focused ? "bg-[var(--color-forest-soft)] dark:bg-[color-mix(in_oklab,#1a4337_45%,transparent)]" : top ? "hover:bg-surface-muted" : ""
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-        <h2 className="font-sans text-sm font-semibold text-ink">{heading}</h2>
+        <h2 className="type-ui font-sans font-semibold text-ink">{heading}</h2>
         {findings.length > 0 ? (
           <div className="flex flex-wrap gap-1 font-sans">
             {findings.map((f) => (
@@ -155,7 +155,7 @@ function ClauseBlock({
                 key={f.id}
                 type="button"
                 title={t.inspectPlaybook}
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${pressable} ${severityBadge[f.severity]}`}
+                className={`type-caption rounded-md px-1.5 py-0.5 font-bold uppercase ${pressable} ${severityBadge[f.severity]}`}
                 onClick={() => onInspect(f)}
               >
                 {t.severity[f.severity]} · {t.category[f.category]}
@@ -164,7 +164,7 @@ function ClauseBlock({
           </div>
         ) : null}
       </div>
-      <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-8 text-ink">
+      <p className="type-prose mt-1.5 whitespace-pre-wrap text-ink">
         {top ? <HighlightedClause text={clause.text} /> : clause.text}
       </p>
     </section>

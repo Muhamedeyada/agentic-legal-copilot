@@ -35,23 +35,23 @@ function stepTone(status: string): StepTone {
 
 const dotClass: Record<StepTone, string> = {
   idle:   "bg-surface-sunken text-muted",
-  active: "step-pulse bg-indigo-600 text-white ring-4 ring-indigo-500/20 dark:ring-indigo-400/25",
-  done:   "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:ring-emerald-800/70",
-  gate:   "bg-amber-50 text-amber-700 ring-2 ring-amber-300 dark:bg-amber-950/40 dark:text-amber-400 dark:ring-amber-700/70",
+  active: "step-pulse bg-[var(--color-forest)] text-[#f7f5f1] ring-2 ring-[color-mix(in_oklab,var(--color-forest)_25%,transparent)]",
+  done:   "bg-[var(--color-forest-soft)] text-[var(--color-forest-deep)] ring-1 ring-[color-mix(in_oklab,var(--color-forest)_25%,transparent)] dark:bg-[color-mix(in_oklab,#1a4337_55%,transparent)] dark:text-[#b5d6c6]",
+  gate:   "bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800/60",
 };
 
 const connectorClass: Record<StepTone, string> = {
   idle:   "bg-line",
-  active: "bg-indigo-300 dark:bg-indigo-700",
-  done:   "bg-emerald-300 dark:bg-emerald-800",
-  gate:   "bg-amber-300 dark:bg-amber-700",
+  active: "bg-[color-mix(in_oklab,var(--color-forest)_45%,var(--line))]",
+  done:   "bg-[color-mix(in_oklab,var(--color-forest)_35%,var(--line))]",
+  gate:   "bg-amber-300 dark:bg-amber-800",
 };
 
 const labelClass: Record<StepTone, string> = {
   idle:   "text-muted",
-  active: "font-semibold text-indigo-700 dark:text-indigo-300",
-  done:   "text-emerald-700 dark:text-emerald-400",
-  gate:   "font-semibold text-amber-700 dark:text-amber-400",
+  active: "font-semibold text-[var(--color-forest)] dark:text-[#7eb59d]",
+  done:   "text-[var(--color-forest-deep)] dark:text-[#b5d6c6]",
+  gate:   "font-semibold text-amber-800 dark:text-amber-300",
 };
 
 function CheckIcon() {
@@ -78,9 +78,9 @@ export function AgentStepper({
   return (
     <div className="p-3" aria-live="polite" aria-busy={streaming}>
       <div className="flex items-center justify-between gap-2 mb-2.5">
-        <h2 className="text-[11px] font-bold uppercase tracking-widest text-muted">{t.pipeline}</h2>
+        <h2 className="type-kicker text-muted">{t.pipeline}</h2>
         <span className="flex min-w-0 items-center gap-2">
-          {lastEvent ? <span className="max-w-[9rem] truncate text-[10px] text-muted">{lastEvent}</span> : null}
+          {lastEvent ? <span className="type-caption max-w-[10rem] truncate text-muted">{lastEvent}</span> : null}
           {tokens > 0 ? (
             <span className="token-pill tabular-nums" title={t.tokens}>
               {tokens.toLocaleString()} {t.tokens}
@@ -105,11 +105,11 @@ export function AgentStepper({
                 <div className={`mt-3 h-px flex-1 ${connectorClass[tone]}`} />
               ) : null}
               <div className="min-w-0 flex-none text-center px-0.5">
-                <span className={`mx-auto grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold transition-colors duration-300 ${dotClass[tone]}`}>
+                <span className={`type-caption mx-auto grid h-7 w-7 place-items-center rounded-full font-bold transition-colors duration-300 ${dotClass[tone]}`}>
                   {tone === "done" ? <CheckIcon /> : String(index + 1)}
                 </span>
-                <p className="mt-1.5 text-[9px] font-semibold leading-tight text-ink px-0.5 whitespace-nowrap">{labelFor(t, step.key)}</p>
-                <p className={`mt-0.5 text-[9px] leading-tight ${labelClass[tone]}`}>{statusLabel(t, status)}</p>
+                <p className="type-caption mt-1.5 font-semibold leading-tight text-ink px-0.5 whitespace-nowrap">{labelFor(t, step.key)}</p>
+                <p className={`type-caption mt-0.5 leading-tight ${labelClass[tone]}`}>{statusLabel(t, status)}</p>
               </div>
             </li>
           );

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { LocaleProvider } from "./locale";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -12,10 +13,12 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <ThemeProvider>
-      <LocaleProvider>
-        <App />
-      </LocaleProvider>
-    </ThemeProvider>
+    <BrowserRouter>
+      <ThemeProvider>
+        <LocaleProvider>
+          <App />
+        </LocaleProvider>
+      </ThemeProvider>
+    </BrowserRouter>
   </StrictMode>,
 );

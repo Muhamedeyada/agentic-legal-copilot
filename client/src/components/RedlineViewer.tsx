@@ -33,7 +33,7 @@ export function RedlineViewer({
       <PaneTitle>
         {t.redlines}
       </PaneTitle>
-      <p className="mt-2 text-[11px] text-muted">
+      <p className="type-caption mt-2 text-muted">
         <span className="redline-del mx-0.5">{t.diffDel}</span>
         <span className="redline-ins mx-0.5">{t.diffIns}</span>
       </p>
@@ -57,7 +57,7 @@ export function RedlineViewer({
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold tracking-wide text-accent uppercase">
+                <p className="type-kicker text-accent">
                   {t.category[finding.category]}
                 </p>
                 <div className="flex items-center gap-2">
@@ -82,12 +82,12 @@ export function RedlineViewer({
               </div>
               {isStackedRedline(tokens) ? (
                 <div className="mt-2 space-y-2" dir={locale === "ar" ? "rtl" : "ltr"}>
-                  <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">{t.diffDel}</p>
-                  <p className="text-sm leading-7">
+                  <p className="type-kicker text-muted">{t.diffDel}</p>
+                  <p className="type-ui leading-7">
                     <del className="redline-del">{tokens[0]?.text}</del>
                   </p>
-                  <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">{t.diffIns}</p>
-                  <p className="text-sm leading-7">
+                  <p className="type-kicker text-muted">{t.diffIns}</p>
+                  <p className="type-ui leading-7">
                     <ins className="redline-ins">{tokens[1]?.text}</ins>
                   </p>
                 </div>

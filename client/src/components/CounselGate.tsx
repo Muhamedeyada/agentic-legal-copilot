@@ -101,11 +101,11 @@ export function CounselGate({
         </div>
       ) : null}
       {awaiting ? (
-        <p className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${tone.warning.box} ${tone.warning.text}`}>{t.awaitingHelp}</p>
+        <p className={`type-label mt-2 rounded-lg px-3 py-2 font-medium ${tone.warning.box} ${tone.warning.text}`}>{t.awaitingHelp}</p>
       ) : approved ? (
-        <p className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${tone.success.box} ${tone.success.text}`}>{t.completed}</p>
+        <p className={`type-label mt-2 rounded-lg px-3 py-2 font-medium ${tone.success.box} ${tone.success.text}`}>{t.completed}</p>
       ) : snapshot?.rejectionReason ? (
-        <p className={`mt-2 rounded-lg px-3 py-2 text-xs ${tone.danger.box} ${tone.danger.text}`}>
+        <p className={`type-label mt-2 rounded-lg px-3 py-2 ${tone.danger.box} ${tone.danger.text}`}>
           {t.rejected}: {snapshot.rejectionReason}
         </p>
       ) : null}
@@ -114,7 +114,7 @@ export function CounselGate({
       ) : (
         <MemoBody memo={memo} />
       )}
-      <label className="mt-3 block text-[11px] font-semibold text-body">
+      <label className="type-caption mt-3 block font-semibold text-body">
         {t.editBody}
         <textarea
           id="counsel-memo-draft"
@@ -126,7 +126,7 @@ export function CounselGate({
           placeholder={memo?.bodyEn ?? memo?.bodyAr ?? ""}
         />
       </label>
-      <label className="mt-3 block text-[11px] font-semibold text-body">
+      <label className="type-caption mt-3 block font-semibold text-body">
         {t.counselId}
         <input className={fieldClass} value={counselId} onChange={(e) => onCounselIdChange(e.target.value)} />
       </label>
@@ -169,13 +169,13 @@ function LiveDraft({ t, locale, liveMemo }: { t: T; locale: UiLocale; liveMemo: 
   }
   return (
     <div className="mt-3 rounded-lg border border-line bg-surface-muted p-3" aria-busy="true">
-      <p role="status" className="text-[10px] font-bold tracking-widest text-muted uppercase">
+      <p role="status" className="type-kicker text-muted">
         {t.memoStreaming}
       </p>
       <div
         ref={scroller}
         dir={preferAr ? "rtl" : "ltr"}
-        className="mt-1.5 max-h-72 overflow-y-auto font-sans text-xs leading-relaxed whitespace-pre-wrap text-ink"
+        className="type-body mt-1.5 max-h-72 overflow-y-auto font-sans whitespace-pre-wrap text-ink"
       >
         {text}
         <span className="typing-caret" aria-hidden="true" />
