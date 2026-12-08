@@ -22,6 +22,7 @@ export interface AppConfig {
   readonly databaseUrl: string;
   readonly analystToken: string;
   readonly counselToken: string;
+  readonly jwtSecret: string;
 }
 
 export const DEMO_ANALYST_TOKEN = "demo-analyst-token";
@@ -57,6 +58,7 @@ export function loadConfig(): AppConfig {
   if (analystToken === counselToken) {
     throw new Error("DEMO_API_TOKEN and COUNSEL_TOKEN must differ.");
   }
+  const jwtSecret = authToken("JWT_SECRET", "dev-jwt-secret-change-me", nodeEnv);
   const defaultDatabaseUrl =
     nodeEnv === "test" ? ":memory:" : isServerless ? "/tmp/app.db" : "";
   const defaultPersistence =
@@ -86,5 +88,6 @@ export function loadConfig(): AppConfig {
     databaseUrl: env("DATABASE_URL", defaultDatabaseUrl),
     analystToken,
     counselToken,
+    jwtSecret,
   };
 }

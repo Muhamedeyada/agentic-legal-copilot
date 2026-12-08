@@ -1,11 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Request, RequestHandler } from "express";
+import type { UserRole } from "../../../domain/entities/user.js";
+import type { AuthTokenPort } from "../../../domain/ports/auth-token.port.js";
 
-export type UserRole = "counsel" | "analyst";
+export type { UserRole };
 
 export interface AuthenticatedUser {
   readonly userId: string;
   readonly role: UserRole;
+  readonly email?: string;
+  readonly displayName?: string;
 }
 
 declare global {
@@ -21,6 +25,10 @@ export interface AuthTokens {
   readonly counselToken: string;
 }
 
+export interface AuthenticateOptions extends AuthTokens {
+  readonly tokens: AuthTokenPort;
+}
+
 export const COUNSEL_FORBIDDEN = { error: "Forbidden: Requires Legal Counsel authorization" } as const;
 
 function tokenMatches(candidate: string, expected: string): boolean {
@@ -29,7 +37,7 @@ function tokenMatches(candidate: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-function bearerToken(req: Request): string | undefined {
+export function bearerToken(req: Request): string | undefined {
   const header = req.headers.authorization;
   if (typeof header === "string") {
     const match = /^Bearer\s+(.+)$/i.exec(header.trim());
@@ -37,7 +45,6 @@ function bearerToken(req: Request): string | undefined {
       return match[1].trim();
     }
   }
-  // EventSource cannot set headers, so SSE streams may pass the token as a query parameter.
   const accept = req.headers.accept ?? "";
   if (req.method === "GET" && accept.includes("text/event-stream")) {
     const fromQuery = req.query.access_token;
@@ -48,7 +55,7 @@ function bearerToken(req: Request): string | undefined {
   return undefined;
 }
 
-function roleForToken(token: string, tokens: AuthTokens): UserRole | undefined {
+function roleForLegacyToken(token: string, tokens: AuthTokens): UserRole | undefined {
   if (tokenMatches(token, tokens.counselToken)) {
     return "counsel";
   }
@@ -58,32 +65,44 @@ function roleForToken(token: string, tokens: AuthTokens): UserRole | undefined {
   return undefined;
 }
 
-/**
- * Resolves the caller from `Authorization: Bearer <token>`.
- * The token decides the role. `x-user-role` may only narrow it (counsel → analyst),
- * never grant counsel, because any client can set that header.
- */
-export function authenticate(tokens: AuthTokens): RequestHandler {
+export function authenticate(options: AuthenticateOptions): RequestHandler {
   return (req, res, next) => {
     const token = bearerToken(req);
     if (!token) {
       res.status(401).json({ error: "UNAUTHENTICATED", message: "Bearer token is required." });
       return;
     }
-    const tokenRole = roleForToken(token, tokens);
-    if (!tokenRole) {
+
+    const claims = options.tokens.verify(token);
+    if (claims) {
+      const requested = req.headers["x-user-role"];
+      const role: UserRole =
+        claims.role === "counsel" && requested === "analyst" ? "analyst" : claims.role;
+      req.user = {
+        userId: claims.userId,
+        role,
+        email: claims.email,
+        displayName: claims.displayName,
+      };
+      next();
+      return;
+    }
+
+    const legacyRole = roleForLegacyToken(token, options);
+    if (!legacyRole) {
       res.status(401).json({ error: "UNAUTHENTICATED", message: "Invalid bearer token." });
       return;
     }
     const requested = req.headers["x-user-role"];
-    const role: UserRole = tokenRole === "counsel" && requested === "analyst" ? "analyst" : tokenRole;
+    const role: UserRole =
+      legacyRole === "counsel" && requested === "analyst" ? "analyst" : legacyRole;
     req.user = { userId: `demo-${role}`, role };
     next();
   };
 }
 
 export function counselId(req: Request): string {
-  return req.user?.userId ?? "anonymous";
+  return req.user?.displayName ?? req.user?.userId ?? "anonymous";
 }
 
 export const requireCounsel: RequestHandler = (req, res, next) => {

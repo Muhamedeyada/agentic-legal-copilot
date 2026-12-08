@@ -20,6 +20,21 @@ import { DocumentTextExtractor } from "./parsing/document-text.adapter.js";
 import type { ContractCatalogPort } from "../domain/ports/contract-catalog.port.js";
 import type { ApprovalPort } from "../domain/ports/approval.port.js";
 import type { RunStorePort } from "../domain/ports/run-store.port.js";
+import type { UserRepositoryPort } from "../domain/ports/user-repository.port.js";
+import type { AuthTokenPort } from "../domain/ports/auth-token.port.js";
+import { RegisterUserUseCase } from "../application/auth/register-user.js";
+import { LoginUserUseCase } from "../application/auth/login-user.js";
+import { ScryptPasswordHasher } from "./auth/scrypt-password.adapter.js";
+import { Hs256JwtAdapter } from "./auth/hs256-jwt.adapter.js";
+import { SqliteUserRepository } from "./auth/sqlite-user.adapter.js";
+import { InMemoryUserRepository } from "./auth/in-memory-user.adapter.js";
+
+export interface AuthServices {
+  readonly users: UserRepositoryPort;
+  readonly tokens: AuthTokenPort;
+  readonly register: RegisterUserUseCase;
+  readonly login: LoginUserUseCase;
+}
 
 export interface LegalServices {
   readonly orchestrator: LegalWorkflowOrchestrator;
@@ -28,6 +43,7 @@ export interface LegalServices {
   readonly catalog: ContractCatalogPort;
   readonly rag: DirectRagUseCase;
   readonly ingest: IngestDocumentUseCase;
+  readonly auth: AuthServices;
   readonly databasePath: string | undefined;
   readonly interruptedRuns: Promise<number>;
   close(): void;
@@ -76,6 +92,7 @@ interface Stores {
   readonly runs: RunStorePort;
   readonly approval: ApprovalPort;
   readonly catalog: ContractCatalogPort;
+  readonly users: UserRepositoryPort;
   readonly db?: SqliteDatabase;
   readonly path?: string;
   readonly interruptedRuns: Promise<number>;
@@ -88,6 +105,7 @@ function createStores(config: AppConfig): Stores {
       runs: new InMemoryRunStoreAdapter(),
       approval: new InMemoryApprovalAdapter(),
       catalog: corpus,
+      users: new InMemoryUserRepository(),
       interruptedRuns: Promise.resolve(0),
     };
   }
@@ -99,6 +117,7 @@ function createStores(config: AppConfig): Stores {
       runs,
       approval: new SqliteApprovalStoreAdapter(db),
       catalog: new SqliteContractCatalogAdapter(db, corpus),
+      users: new SqliteUserRepository(db),
       db,
       path,
       interruptedRuns: runs.failInterruptedRuns("Interrupted: the server stopped before this run finished."),
@@ -111,13 +130,25 @@ function createStores(config: AppConfig): Stores {
       runs: new InMemoryRunStoreAdapter(),
       approval: new InMemoryApprovalAdapter(),
       catalog: corpus,
+      users: new InMemoryUserRepository(),
       interruptedRuns: Promise.resolve(0),
     };
   }
 }
 
+function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices {
+  const passwords = new ScryptPasswordHasher();
+  const tokens = new Hs256JwtAdapter(config.jwtSecret);
+  return {
+    users,
+    tokens,
+    register: new RegisterUserUseCase(users, passwords, tokens),
+    login: new LoginUserUseCase(users, passwords, tokens),
+  };
+}
+
 export function createLegalServices(config: AppConfig): LegalServices {
-  const { runs, approval, catalog, db, path, interruptedRuns } = createStores(config);
+  const { runs, approval, catalog, users, db, path, interruptedRuns } = createStores(config);
   const playbook = new InMemoryPlaybookAdapter();
   const events = new RunEventBus();
   const embeddings = new LocalDeterministicEmbeddingAdapter();
@@ -139,6 +170,7 @@ export function createLegalServices(config: AppConfig): LegalServices {
     catalog,
     rag: new DirectRagUseCase(catalog, playbook, embeddings),
     ingest: new IngestDocumentUseCase(new DocumentTextExtractor(), catalog, config.maxUploadChars),
+    auth: createAuth(users, config),
     databasePath: path,
     interruptedRuns,
     close: () => db?.close(),
