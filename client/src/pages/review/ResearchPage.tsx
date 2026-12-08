@@ -1,0 +1,57 @@
+import { Link } from "react-router-dom";
+import { copy } from "../../copy";
+import { useLocale } from "../../locale";
+import { useReview } from "../../context/ReviewContext";
+import { RagChat } from "../../components/RagChat";
+import { CitationsPanel } from "../../components/CitationsPanel";
+import { StepPageHeader } from "../../components/StepPageHeader";
+import { secondaryBtn } from "../../components/ui";
+
+export function ResearchPage() {
+  const { locale } = useLocale();
+  const t = copy[locale];
+  const review = useReview();
+
+  const memoCitations = review.snapshot?.memo?.citations ?? [];
+  const ragCitations = review.rag?.citations ?? [];
+
+  return (
+    <div className="step-page">
+      <StepPageHeader
+        step={5}
+        kicker={t.stepOf.replace("{n}", "5").replace("{total}", "5")}
+        title={t.stepResearchTitle}
+        lede={t.stepResearchLede}
+        detail={t.stepResearchDetail}
+        actions={
+          <Link to="/review/memo" className={secondaryBtn}>
+            {t.stepBack}
+          </Link>
+        }
+      />
+
+      <div className="step-page-grid step-page-grid-research">
+        <section className="step-pane step-pane-scroll step-pane-pad">
+          <RagChat
+            t={t}
+            locale={locale}
+            {...(review.selected ? { documentId: review.selected.id } : {})}
+            result={review.rag}
+            busy={review.ragBusy}
+            onAsk={review.handleAsk}
+          />
+        </section>
+        <aside className="step-pane step-pane-scroll step-pane-pad">
+          <div className="step-aside-stack">
+            <CitationsPanel t={t} memoCitations={memoCitations} ragCitations={ragCitations} />
+            <p className="step-aside-note">
+              {!review.selected
+                ? t.stepResearchNoDoc
+                : t.stepResearchScoped.replace("{title}", review.selected.title)}
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

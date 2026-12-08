@@ -23,7 +23,7 @@ export function RiskBoard({ t, findings, loading }: { t: T; findings: RiskFindin
     );
   }
   if (findings.length === 0) {
-    return <p className="p-4 text-sm text-muted">{t.emptyRisks}</p>;
+    return <p className="type-ui p-4 text-muted">{t.emptyRisks}</p>;
   }
 
   return (
@@ -58,9 +58,9 @@ export function RiskBoard({ t, findings, loading }: { t: T; findings: RiskFindin
 
 function GroupHeading({ label, count, className = "text-muted" }: { label: string; count: number; className?: string }) {
   return (
-    <h3 className={`mb-1.5 flex items-center gap-2 text-[10px] font-bold tracking-widest uppercase ${className}`}>
+    <h3 className={`type-kicker mb-1.5 flex items-center gap-2 ${className}`}>
       {label}
-      <span className="rounded-full bg-surface-sunken px-1.5 py-px text-[10px] tabular-nums text-muted">{count}</span>
+      <span className="type-caption rounded-full bg-surface-sunken px-1.5 py-px tabular-nums text-muted">{count}</span>
     </h3>
   );
 }
@@ -82,8 +82,8 @@ function RiskCard({ t, finding }: { t: T; finding: RiskFinding }) {
         className={`flex w-full items-center gap-2 rounded-e-[0.6rem] px-3 py-2.5 text-start select-none ${focusRing} focus-visible:ring-inset`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{t.category[finding.category]}</span>
-        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${badge}`}>{label}</span>
+        <span className="type-ui min-w-0 flex-1 truncate font-semibold text-ink">{t.category[finding.category]}</span>
+        <span className={`type-caption shrink-0 rounded-md px-1.5 py-0.5 font-bold uppercase ${badge}`}>{label}</span>
         <svg
           className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
           viewBox="0 0 20 20"
@@ -95,7 +95,7 @@ function RiskCard({ t, finding }: { t: T; finding: RiskFinding }) {
       </button>
       {open ? (
         <div className="border-t border-divider px-3 pt-2 pb-2.5">
-          <p className="text-[13px] leading-relaxed text-body">{finding.omitted ? t.omissionHint : finding.rationale}</p>
+          <p className="type-body text-body">{finding.omitted ? t.omissionHint : finding.rationale}</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button type="button" className={linkBtn} onClick={() => inspectFinding(finding)}>
               {t.inspectPlaybook}
