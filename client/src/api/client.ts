@@ -8,7 +8,6 @@ import type {
 function resolveBaseUrl(): string {
   const envUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
 
-  // In production, never assume or connect to localhost / 127.0.0.1; default to relative path ""
   if (import.meta.env.PROD) {
     if (!envUrl || envUrl.includes("localhost") || envUrl.includes("127.0.0.1")) {
       return "";
@@ -21,20 +20,49 @@ function resolveBaseUrl(): string {
 
 const base = resolveBaseUrl();
 
-const analystToken = import.meta.env.VITE_API_TOKEN || "demo-analyst-token";
-const counselToken = import.meta.env.VITE_COUNSEL_TOKEN || "demo-counsel-token";
+const TOKEN_KEY = "alc.auth.token";
 
-function authHeaders(token: string = analystToken): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
+export function getAccessToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
-function jsonHeaders(token?: string): Record<string, string> {
+export function setAccessToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {}
+}
+
+function authHeaders(token?: string | null): Record<string, string> {
+  const value = token === undefined ? getAccessToken() : token;
+  if (!value) {
+    return {};
+  }
+  return { Authorization: `Bearer ${value}` };
+}
+
+function jsonHeaders(token?: string | null): Record<string, string> {
   return { "Content-Type": "application/json", ...authHeaders(token) };
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = (await res.json()) as T;
   return data;
+}
+
+function requireToken(): string {
+  const token = getAccessToken();
+  if (!token) {
+    throw new Error("Sign in to continue.");
+  }
+  return token;
 }
 
 export async function fetchHealth(): Promise<boolean> {
@@ -133,7 +161,8 @@ export async function getRun(runId: string): Promise<WorkflowSnapshot> {
 }
 
 export function workflowStreamUrl(runId: string): string {
-  return `${base}/api/workflow/stream/${encodeURIComponent(runId)}?access_token=${encodeURIComponent(analystToken)}`;
+  const token = requireToken();
+  return `${base}/api/workflow/stream/${encodeURIComponent(runId)}?access_token=${encodeURIComponent(token)}`;
 }
 
 export async function cancelRun(runId: string): Promise<void> {
@@ -146,7 +175,7 @@ export async function cancelRun(runId: string): Promise<void> {
 export async function approveRun(runId: string, counselId: string): Promise<WorkflowSnapshot> {
   const res = await fetch(`${base}/api/workflow/${encodeURIComponent(runId)}/approve`, {
     method: "POST",
-    headers: jsonHeaders(counselToken),
+    headers: jsonHeaders(),
     body: JSON.stringify({ counselId }),
   });
   if (!res.ok) {
@@ -162,7 +191,7 @@ export async function rejectRun(
 ): Promise<WorkflowSnapshot> {
   const res = await fetch(`${base}/api/workflow/${encodeURIComponent(runId)}/reject`, {
     method: "POST",
-    headers: jsonHeaders(counselToken),
+    headers: jsonHeaders(),
     body: JSON.stringify({ counselId, reason, comments: reason }),
   });
   if (!res.ok) {
@@ -178,7 +207,7 @@ export async function editAndApproveRun(
 ): Promise<WorkflowSnapshot> {
   const res = await fetch(`${base}/api/workflow/${encodeURIComponent(runId)}/edit-and-approve`, {
     method: "POST",
-    headers: jsonHeaders(counselToken),
+    headers: jsonHeaders(),
     body: JSON.stringify({ counselId, ...edited }),
   });
   if (!res.ok) {

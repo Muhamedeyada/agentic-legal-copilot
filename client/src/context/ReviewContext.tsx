@@ -11,6 +11,7 @@ import {
 } from "react";
 import { copy } from "../copy";
 import { useLocale } from "../locale";
+import { useAuth } from "./AuthContext";
 import {
   approveRun,
   askRag,
@@ -84,11 +85,18 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   const [rag, setRag] = useState<RagAnswer | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
   const [draftPulse, setDraftPulse] = useState(0);
-  const [counselId, setCounselId] = useState("counsel-1");
+  const auth = useAuth();
+  const [counselId, setCounselId] = useState(auth.user?.displayName ?? "");
   const [reason, setReason] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const { snapshot, setSnapshot, clauses, findings, progress, lastEvent, liveTokens, liveMemo } =
     useWorkflowStream(runId);
+
+  useEffect(() => {
+    if (auth.user?.displayName) {
+      setCounselId(auth.user.displayName);
+    }
+  }, [auth.user?.displayName]);
 
   const liveClauses = snapshot?.clauses.length ? snapshot.clauses : clauses;
   const liveFindings = snapshot?.findings.length ? snapshot.findings : findings;

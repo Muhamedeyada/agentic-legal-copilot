@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import type { LiveMemo, ReviewMemo, RiskFinding, WorkflowSnapshot } from "../api/types";
 import type { copy, UiLocale } from "../copy";
+import { useAuth } from "../context/AuthContext";
 import { buildMemoMarkdown, downloadTextFile } from "../lib/export-memo";
 import { mergeMemoWithInserts } from "../lib/playbook-insert";
 import { CopyButton } from "./CopyButton";
@@ -42,10 +43,12 @@ export function CounselGate({
   counselId,
   onCounselIdChange,
 }: Props) {
+  const auth = useAuth();
   const [draftFlash, setDraftFlash] = useState(false);
   const awaiting = snapshot?.state === "AWAITING_APPROVAL";
   const memo = snapshot?.memo;
   const approved = Boolean(snapshot?.state === "COMPLETED" && memo?.approvedByCounsel);
+  const isCounsel = auth.user?.role === "counsel";
 
   useEffect(() => {
     if (!memo) {
@@ -126,10 +129,22 @@ export function CounselGate({
           placeholder={memo?.bodyEn ?? memo?.bodyAr ?? ""}
         />
       </label>
-      <label className="type-caption mt-3 block font-semibold text-body">
-        {t.counselId}
-        <input className={fieldClass} value={counselId} onChange={(e) => onCounselIdChange(e.target.value)} />
-      </label>
+      <div className="type-caption mt-3 block font-semibold text-body">
+        <span>{t.counselId}</span>
+        {isCounsel ? (
+          <input className={fieldClass} value={counselId} readOnly />
+        ) : (
+          <>
+            <input
+              className={fieldClass}
+              value={counselId}
+              onChange={(e) => onCounselIdChange(e.target.value)}
+              placeholder={t.counselId}
+            />
+            <p className="mt-1 font-normal text-muted">{t.authCounselOnly}</p>
+          </>
+        )}
+      </div>
     </Card>
     {typeof document !== "undefined"
       ? createPortal(

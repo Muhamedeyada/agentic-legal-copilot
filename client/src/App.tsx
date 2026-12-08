@@ -1,7 +1,10 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ReviewProvider } from "./context/ReviewContext";
 import { ReviewShell } from "./components/ReviewShell";
+import { RequireAuth } from "./components/RequireAuth";
 import { LandingPage } from "./pages/LandingPage";
+import { LoginPage } from "./pages/LoginPage";
+import { SignupPage } from "./pages/SignupPage";
 import { SelectPage } from "./pages/review/SelectPage";
 import { ExtractPage } from "./pages/review/ExtractPage";
 import { RisksPage } from "./pages/review/RisksPage";
@@ -12,12 +15,16 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
       <Route
         path="/review"
         element={
-          <ReviewProvider>
-            <ReviewShell />
-          </ReviewProvider>
+          <RequireAuth>
+            <ReviewProvider>
+              <ReviewShell />
+            </ReviewProvider>
+          </RequireAuth>
         }
       >
         <Route index element={<Navigate to="select" replace />} />
