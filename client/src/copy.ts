@@ -169,6 +169,7 @@ export const copy = {
     landTagline: "Bilingual contract review for counsel",
     landLede:
       "Select a contract, extract clauses, compare them to the playbook, and draft a memo. The memo stays held until counsel approves it.",
+    landHeroAlt: "Counsel desk with an open contract and pen",
     landCtaStart: "Open a contract",
     landCtaHow: "How it works",
     landDisclaimer: "Assistive draft for counsel. Not legal advice. Sample contracts are synthetic.",
@@ -408,6 +409,7 @@ export const copy = {
     landTagline: "مراجعة عقود ثنائية اللغة للمستشار",
     landLede:
       "اختر عقداً، استخرج البنود، قارنها بدليل المراجعة، ثم اكتب مسودة مذكرة. تبقى المذكرة موقوفة حتى يوافق المستشار.",
+    landHeroAlt: "مكتب مستشار مع عقد مفتوح وقلم",
     landCtaStart: "افتح عقداً",
     landCtaHow: "كيف تعمل",
     landDisclaimer: "مسودة مساعدة للمستشار وليست استشارة قانونية. العقود التجريبية مصطنعة.",
