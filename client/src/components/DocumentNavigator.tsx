@@ -63,14 +63,14 @@ export function DocumentNavigator({
   return (
     <>
       <div className="shrink-0 space-y-2.5 border-b border-divider p-3">
-        <h2 className="text-[11px] font-bold tracking-widest text-muted uppercase">{t.explorer}</h2>
+        <h2 className="type-kicker text-muted">{t.explorer}</h2>
         {loadingList ? (
           <div className="skeleton h-9 w-full" />
         ) : (
           <label className="block">
             <span className="sr-only">{t.selectContract}</span>
             <select
-              className={`${fieldClass} mt-0 text-xs`}
+              className={`${fieldClass} type-ui mt-0`}
               value={selected?.id ?? ""}
               onChange={(e) => {
                 if (e.target.value) onSelect(e.target.value);
@@ -103,14 +103,14 @@ export function DocumentNavigator({
             {selected.contractType ? <span className="meta-chip">{selected.contractType}</span> : null}
             <span className="meta-chip">{selected.language === "ar" ? "AR · RTL" : "EN · LTR"}</span>
             {worst ? (
-              <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${severityBadge[worst]}`}>
+              <span className={`type-caption inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-bold uppercase ${severityBadge[worst]}`}>
                 {t.severity[worst]}
                 <span className="tabular-nums opacity-80">
                   · {findings.filter((f) => f.severity === worst).length}
                 </span>
               </span>
             ) : selected.highRisk ? (
-              <span className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${tone.danger.box} ${tone.danger.text}`}>
+              <span className={`type-caption inline-flex rounded-md px-2 py-0.5 font-bold uppercase ${tone.danger.box} ${tone.danger.text}`}>
                 {t.highRisk}
               </span>
             ) : null}
@@ -120,7 +120,7 @@ export function DocumentNavigator({
 
       <div className="ws-pane-scroll">
         <nav aria-label={t.clauseIndex} className="py-2">
-          <p className="flex items-center justify-between px-3.5 pb-1.5 text-[10px] font-bold tracking-widest text-muted uppercase">
+          <p className="type-kicker flex items-center justify-between px-3.5 pb-1.5 text-muted">
             <span>{t.clauseIndex}</span>
             {clauses.length > 0 ? (
               <span className="tabular-nums">
@@ -135,7 +135,7 @@ export function DocumentNavigator({
               ))}
             </div>
           ) : clauses.length === 0 ? (
-            <p className="px-3.5 text-xs leading-relaxed text-muted">{selected ? t.emptyRisks : t.noContract}</p>
+            <p className="type-label px-3.5 text-muted">{selected ? t.emptyRisks : t.noContract}</p>
           ) : (
             <ol>
               {clauses.map((c, index) => {
@@ -149,8 +149,8 @@ export function DocumentNavigator({
                       dir={c.language === "ar" ? "rtl" : "ltr"}
                       onClick={() => focusClauseId(c.id)}
                     >
-                      <span className="w-5 shrink-0 text-[10px] font-semibold tabular-nums text-muted">{index + 1}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-ink">{c.heading.replace(/^#+\s*/, "") || c.title}</span>
+                      <span className="type-caption w-5 shrink-0 font-semibold tabular-nums text-muted">{index + 1}</span>
+                      <span className="type-label min-w-0 flex-1 truncate text-ink">{c.heading.replace(/^#+\s*/, "") || c.title}</span>
                       {severity && severity !== "low" ? (
                         <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass[severity]}`} title={t.severity[severity]} />
                       ) : null}
@@ -165,10 +165,10 @@ export function DocumentNavigator({
         {omissions.length > 0 ? (
           <div className="px-3 pb-3">
             <div className={`rounded-lg p-2.5 ${tone.danger.box}`} role="note">
-              <p className={`text-[10px] font-bold tracking-widest uppercase ${tone.danger.text}`}>{t.filterMissing}</p>
+              <p className={`type-kicker ${tone.danger.text}`}>{t.filterMissing}</p>
               <ul className="mt-1.5 space-y-0.5">
                 {omissions.map((f) => (
-                  <li key={f.id} className={`text-xs font-semibold ${tone.danger.text}`}>
+                  <li key={f.id} className={`type-label ${tone.danger.text}`}>
                     {t.category[f.category]}
                   </li>
                 ))}
@@ -214,7 +214,7 @@ function UploadDropzone({ t, onUpload }: { t: T; onUpload: (file: File) => void 
   return (
     <>
       <label
-        className="dropzone block has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500/70"
+        className="dropzone block has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color-mix(in_oklab,var(--color-forest)_55%,transparent)]"
         data-drag={dragging}
         onDragEnter={onDragOver}
         onDragOver={onDragOver}
@@ -226,8 +226,8 @@ function UploadDropzone({ t, onUpload }: { t: T; onUpload: (file: File) => void 
         <svg className="mx-auto mb-1.5 h-5 w-5 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
         </svg>
-        <p className="text-xs font-semibold text-ink">{t.upload}</p>
-        <p className="mt-0.5 text-[11px] text-muted">{t.dropHint}</p>
+        <p className="type-label text-ink">{t.upload}</p>
+        <p className="type-caption mt-0.5 text-muted">{t.dropHint}</p>
         <input
           type="file"
           accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
@@ -239,7 +239,7 @@ function UploadDropzone({ t, onUpload }: { t: T; onUpload: (file: File) => void 
         />
       </label>
       {error ? (
-        <p role="alert" className="mt-1.5 text-[11px] font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="type-caption mt-1.5 font-medium text-red-700 dark:text-red-400">
           {error}
         </p>
       ) : null}

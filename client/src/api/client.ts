@@ -97,7 +97,6 @@ export class UploadError extends Error {
   }
 }
 
-/** Multipart upload of a PDF, DOCX, TXT or MD file; the server extracts text and redacts personal data. */
 export async function uploadContractFile(file: File): Promise<UploadedContract> {
   const form = new FormData();
   form.append("file", file, file.name);
