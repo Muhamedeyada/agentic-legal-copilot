@@ -89,8 +89,23 @@ export function openDatabase(path: string): SqliteDatabase {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
+  db.pragma("synchronous = NORMAL");
   migrate(db);
   return db;
+}
+
+export function checkpointDatabase(db: SqliteDatabase): void {
+  if (db.name === ":memory:") {
+    return;
+  }
+  db.pragma("wal_checkpoint(TRUNCATE)");
+}
+
+export function closeDatabase(db: SqliteDatabase): void {
+  try {
+    checkpointDatabase(db);
+  } catch {}
+  db.close();
 }
 
 function migrate(db: SqliteDatabase): void {

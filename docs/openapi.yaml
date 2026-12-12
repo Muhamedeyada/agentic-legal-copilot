@@ -725,7 +725,16 @@ components:
         query: { type: string, minLength: 1, description: "`question` is accepted as an alias." }
         question: { type: string }
         language: { $ref: "#/components/schemas/Language" }
-        documentId: { type: string, description: Limit retrieval to this contract plus the playbook. }
+        scope:
+          type: string
+          enum: [contract, library]
+          description: >
+            `contract` searches only the opened file (requires documentId).
+            `library` searches every contract in the catalog. Default is `contract`
+            when documentId is set, otherwise `library`.
+        documentId:
+          type: string
+          description: Opened contract id. Required when scope is `contract`.
     RagCitation:
       type: object
       required: [chunkId, documentId, source, locator, excerpt, language, score]

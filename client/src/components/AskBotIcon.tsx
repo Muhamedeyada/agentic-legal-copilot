@@ -1,4 +1,3 @@
-/** Monochrome ask-assistant mark (FA4 has no robot glyph). */
 export function AskBotIcon({
   size = 22,
   className = "",

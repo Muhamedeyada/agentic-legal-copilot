@@ -72,7 +72,7 @@ export function DocumentNavigator({
   }
 
   return (
-    <div className="doc-nav">
+    <div className={`doc-nav${variant === "picker" ? " is-picker" : ""}`}>
       <div className="doc-nav-head">
         <div className="doc-nav-head-row">
           <h2 className="doc-nav-title">
@@ -179,7 +179,7 @@ export function DocumentNavigator({
                         dir={c.language === "ar" ? "rtl" : "ltr"}
                         onClick={() => focusClauseId(c.id)}
                       >
-                        <span className="clause-nav-index">{index + 1}</span>
+                        <span className="clause-nav-index">{String(index + 1).padStart(2, "0")}</span>
                         <span className="clause-nav-label">
                           {c.heading.replace(/^#+\s*/, "") || c.title}
                         </span>

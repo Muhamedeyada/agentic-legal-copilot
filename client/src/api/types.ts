@@ -120,6 +120,7 @@ export interface RagAnswer {
   refused: boolean;
   reason?: string;
   citations: RagCitation[];
+  scope?: "contract" | "library";
 }
 
 export type StreamEventType =
