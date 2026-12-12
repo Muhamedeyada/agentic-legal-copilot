@@ -45,8 +45,18 @@ export interface LegalServices {
   readonly ingest: IngestDocumentUseCase;
   readonly auth: AuthServices;
   readonly databasePath: string | undefined;
+  /** False when accounts live only in process memory or /tmp (serverless). */
+  readonly authDurable: boolean;
   readonly interruptedRuns: Promise<number>;
   close(): void;
+}
+
+function isDurableAuthPath(path: string | undefined): boolean {
+  if (!path || path === ":memory:") {
+    return false;
+  }
+  const normalized = path.replace(/\\/g, "/").toLowerCase();
+  return !normalized.startsWith("/tmp/") && normalized !== "/tmp/app.db";
 }
 
 export function resolveCorpusDir(config: AppConfig): string {
@@ -64,6 +74,20 @@ export function resolveCorpusDir(config: AppConfig): string {
   return resolve(process.cwd(), "../data/corpus");
 }
 
+function resolveRepoRoot(config: AppConfig): string {
+  const corpus = resolveCorpusDir(config);
+  if (existsSync(corpus)) {
+    return resolve(corpus, "..", "..");
+  }
+  const candidates = [process.cwd(), resolve(process.cwd(), "..")];
+  for (const dir of candidates) {
+    if (existsSync(resolve(dir, "data", "corpus")) || existsSync(resolve(dir, "client"))) {
+      return dir;
+    }
+  }
+  return resolve(process.cwd(), "..");
+}
+
 export function resolveDatabasePath(config: AppConfig): string {
   const url = config.databaseUrl.trim();
   if (url === ":memory:") {
@@ -74,8 +98,7 @@ export function resolveDatabasePath(config: AppConfig): string {
     if (isServerless) {
       return "/tmp/app.db";
     }
-    const repoRoot = resolve(resolveCorpusDir(config), "..", "..");
-    return resolve(repoRoot, "data", "runtime", "app.db");
+    return resolve(resolveRepoRoot(config), "data", "runtime", "app.db");
   }
   const path = url.replace(/^file:/, "");
   if (isAbsolute(path)) {
@@ -84,8 +107,7 @@ export function resolveDatabasePath(config: AppConfig): string {
   if (isServerless) {
     return resolve("/tmp", path);
   }
-  const repoRoot = resolve(resolveCorpusDir(config), "..", "..");
-  return resolve(repoRoot, path);
+  return resolve(resolveRepoRoot(config), path);
 }
 
 interface Stores {
@@ -123,8 +145,14 @@ function createStores(config: AppConfig): Stores {
       interruptedRuns: runs.failInterruptedRuns("Interrupted: the server stopped before this run finished."),
     };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+    // Local/dev sqlite failures must not silently wipe accounts into RAM.
+    if (config.persistence === "sqlite" && !isServerless && config.nodeEnv !== "test") {
+      throw new Error(`SQLite persistence required but failed to open: ${message}`);
+    }
     console.warn(
-      `[alc-server] Failed to initialize SQLite storage (${err instanceof Error ? err.message : String(err)}). Falling back to in-memory persistence.`,
+      `[alc-server] Failed to initialize SQLite storage (${message}). Falling back to in-memory persistence — accounts will not survive restarts.`,
     );
     return {
       runs: new InMemoryRunStoreAdapter(),
@@ -163,6 +191,12 @@ export function createLegalServices(config: AppConfig): LegalServices {
     maxRetries: 1,
     stepTimeoutMs: Math.max(30_000, config.llmTimeoutMs * 2 + 5_000),
   });
+  const authDurable = isDurableAuthPath(path);
+  if (!authDurable) {
+    console.warn(
+      "[alc-server] Auth storage is ephemeral (memory or /tmp). Accounts created here will disappear after idle/cold starts.",
+    );
+  }
   return {
     orchestrator,
     counselGate: new CounselApprovalUseCase(approval, runs, events),
@@ -172,6 +206,7 @@ export function createLegalServices(config: AppConfig): LegalServices {
     ingest: new IngestDocumentUseCase(new DocumentTextExtractor(), catalog, config.maxUploadChars),
     auth: createAuth(users, config),
     databasePath: path,
+    authDurable,
     interruptedRuns,
     close: () => db?.close(),
   };

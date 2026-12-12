@@ -1,16 +1,24 @@
 import { Router } from "express";
 import type { AppConfig } from "../../../infrastructure/config.js";
 
-export function healthRouter(config: AppConfig): Router {
+export interface HealthDeps {
+  readonly config: AppConfig;
+  readonly authDurable: boolean;
+  readonly databasePath?: string;
+}
+
+export function healthRouter(deps: HealthDeps): Router {
   const router = Router();
 
   router.get("/", (_req, res) => {
     res.json({
       status: "ok",
       variant: "D1T1",
-      locale: config.defaultLocale,
-      requireCounselApproval: config.requireCounselApproval,
-      llmProvider: config.llmProvider,
+      locale: deps.config.defaultLocale,
+      requireCounselApproval: deps.config.requireCounselApproval,
+      llmProvider: deps.config.llmProvider,
+      authDurable: deps.authDurable,
+      persistence: deps.databasePath ? "sqlite" : "memory",
     });
   });
 

@@ -48,6 +48,9 @@ describe("user auth", () => {
     expect(created.user.email).toBe(email);
     expect(created.user.role).toBe("counsel");
     expect(created.token.length).toBeGreaterThan(20);
+    expect(
+      (created as { permissions?: { approveMemo?: boolean } }).permissions?.approveMemo,
+    ).toBe(true);
 
     const login = await fetch(`${base}/api/auth/login`, {
       method: "POST",

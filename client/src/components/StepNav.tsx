@@ -27,38 +27,48 @@ const STEPS: ReadonlyArray<{
 export function StepNav({
   t,
   unlocked,
+  onNavigate,
 }: {
   t: T;
   unlocked: Record<ReviewStepId, boolean>;
+  onNavigate?: () => void;
 }) {
   return (
-    <nav className="step-rail" aria-label={t.stepNavLabel}>
-      {STEPS.map((step) => {
-        const enabled = unlocked[step.id];
-        return (
-          <NavLink
-            key={step.id}
-            to={step.path}
-            title={`${t[step.labelKey]} — ${t[step.hintKey]}`}
-            aria-disabled={!enabled}
-            tabIndex={enabled ? undefined : -1}
-            onClick={(e) => {
-              if (!enabled) e.preventDefault();
-            }}
-            className={({ isActive }) =>
-              `step-rail-item ${pressable} ${isActive ? "is-active" : ""} ${enabled ? "" : "is-locked"}`
-            }
-          >
-            <span className="step-rail-num" aria-hidden="true">
-              {step.num}
-            </span>
-            <span className="step-rail-text">
-              <span className="step-rail-label">{t[step.labelKey]}</span>
-              <span className="step-rail-hint">{t[step.hintKey]}</span>
-            </span>
-          </NavLink>
-        );
-      })}
+    <nav className="dash-step-nav" aria-label={t.stepNavLabel}>
+      <p className="dash-nav-label">{t.pipeline}</p>
+      <ul className="dash-step-list">
+        {STEPS.map((step) => {
+          const enabled = unlocked[step.id];
+          return (
+            <li key={step.id}>
+              <NavLink
+                to={step.path}
+                title={`${t[step.labelKey]} — ${t[step.hintKey]}`}
+                aria-disabled={!enabled}
+                tabIndex={enabled ? undefined : -1}
+                onClick={(e) => {
+                  if (!enabled) {
+                    e.preventDefault();
+                    return;
+                  }
+                  onNavigate?.();
+                }}
+                className={({ isActive }) =>
+                  `dash-step-link ${pressable} ${isActive ? "is-active" : ""} ${enabled ? "" : "is-locked"}`
+                }
+              >
+                <span className="dash-step-num" aria-hidden="true">
+                  {step.num}
+                </span>
+                <span className="dash-step-text">
+                  <span className="dash-step-label">{t[step.labelKey]}</span>
+                  <span className="dash-step-hint">{t[step.hintKey]}</span>
+                </span>
+              </NavLink>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
