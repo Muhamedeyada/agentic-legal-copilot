@@ -7,9 +7,19 @@ export interface AuthUser {
   readonly role: UserRole;
 }
 
+export interface AuthPermissions {
+  readonly runReview: boolean;
+  readonly uploadContract: boolean;
+  readonly researchChat: boolean;
+  readonly approveMemo: boolean;
+  readonly rejectMemo: boolean;
+  readonly editApproveMemo: boolean;
+}
+
 export interface AuthSession {
   readonly token: string;
   readonly user: AuthUser;
+  readonly permissions?: AuthPermissions;
 }
 
 function resolveBaseUrl(): string {
@@ -72,13 +82,31 @@ export async function loginAccount(input: {
   return (await res.json()) as AuthSession;
 }
 
-export async function fetchCurrentUser(token: string): Promise<AuthUser> {
+export async function fetchCurrentUser(
+  token: string,
+): Promise<{ user: AuthUser; permissions?: AuthPermissions }> {
   const res = await fetch(`${base}/api/auth/me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {
     throw await parseError(res);
   }
-  const data = (await res.json()) as { user: AuthUser };
-  return data.user;
+  return (await res.json()) as { user: AuthUser; permissions?: AuthPermissions };
+}
+
+export interface AuthHealth {
+  readonly authDurable: boolean;
+}
+
+export async function fetchAuthHealth(): Promise<AuthHealth | null> {
+  try {
+    const res = await fetch(`${base}/api/health`);
+    if (!res.ok) {
+      return null;
+    }
+    const data = (await res.json()) as { authDurable?: boolean };
+    return { authDurable: data.authDurable !== false };
+  } catch {
+    return null;
+  }
 }

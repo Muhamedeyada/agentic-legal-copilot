@@ -4,8 +4,6 @@ import { useLocale } from "../locale";
 import { useAuth } from "../context/AuthContext";
 import { AppChrome } from "../components/AppChrome";
 import { BrandMark } from "../components/BrandMark";
-import { useEffect, useState } from "react";
-import { fetchHealth } from "../api/client";
 import { accentBtn, primaryBtn, secondaryBtn } from "../components/ui";
 
 const FLOW = [
@@ -16,20 +14,42 @@ const FLOW = [
   { num: "5", titleKey: "landStep5Title" as const, bodyKey: "landStep5Body" as const, path: "/review/research" },
 ] as const;
 
+const AGENTS = [
+  {
+    step: "01",
+    icon: "fa-file-text-o",
+    titleKey: "extract" as const,
+    bodyKey: "landAgentExtract" as const,
+    image: "/landing-review.jpg",
+    altKey: "landImgReviewAlt" as const,
+  },
+  {
+    step: "02",
+    icon: "fa-balance-scale",
+    titleKey: "risk" as const,
+    bodyKey: "landAgentRisk" as const,
+    image: "/landing-welcome.jpg",
+    altKey: "landImgWelcomeAlt" as const,
+  },
+  {
+    step: "03",
+    icon: "fa-gavel",
+    titleKey: "memo" as const,
+    bodyKey: "landAgentMemo" as const,
+    image: "/landing-library.jpg",
+    altKey: "landImgLibraryAlt" as const,
+  },
+] as const;
+
 export function LandingPage() {
   const { locale } = useLocale();
   const t = copy[locale];
   const auth = useAuth();
   const startPath = auth.user ? "/review/select" : "/signup";
-  const [health, setHealth] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    void fetchHealth().then(setHealth).catch(() => setHealth(false));
-  }, []);
 
   return (
     <div className="app-shell landing-shell print:hidden">
-      <AppChrome health={health} />
+      <AppChrome />
 
       <section className="landing-hero-bleed" aria-label={t.landTitle}>
         <img
@@ -69,16 +89,35 @@ export function LandingPage() {
       </section>
 
       <main className="landing-main">
-        <section className="landing-section" aria-label={t.landPanelLabel}>
-          <div className="landing-section-head">
-            <h2 className="landing-section-title">{t.landPanelTitle}</h2>
+        <section className="landing-welcome" aria-label={t.landPanelLabel}>
+          <div className="landing-welcome-visual" aria-hidden="false">
+            <img
+              className="landing-welcome-img landing-welcome-img-back"
+              src="/landing-review.jpg"
+              alt={t.landImgReviewAlt}
+              width={800}
+              height={600}
+              loading="lazy"
+            />
+            <img
+              className="landing-welcome-img landing-welcome-img-front"
+              src="/landing-welcome.jpg"
+              alt={t.landImgWelcomeAlt}
+              width={960}
+              height={540}
+              loading="lazy"
+            />
           </div>
-          <ul className="landing-scope-list">
-            <li>{t.landPanel1}</li>
-            <li>{t.landPanel2}</li>
-            <li>{t.landPanel3}</li>
-            <li>{t.landPanel4}</li>
-          </ul>
+          <div className="landing-welcome-copy">
+            <p className="landing-welcome-kicker">{t.landWelcomeKicker}</p>
+            <h2 className="landing-section-title">{t.landPanelTitle}</h2>
+            <ul className="landing-scope-list">
+              <li>{t.landPanel1}</li>
+              <li>{t.landPanel2}</li>
+              <li>{t.landPanel3}</li>
+              <li>{t.landPanel4}</li>
+            </ul>
+          </div>
         </section>
 
         <section id="how-it-works" className="landing-section">
@@ -108,33 +147,57 @@ export function LandingPage() {
           </ol>
         </section>
 
-        <section className="landing-section">
+        <section className="landing-section landing-pipeline" aria-labelledby="landing-pipeline-title">
           <div className="landing-section-head">
-            <h2 className="landing-section-title">{t.landAgentsTitle}</h2>
+            <h2 id="landing-pipeline-title" className="landing-section-title">
+              {t.landAgentsTitle}
+            </h2>
             <p className="landing-section-lede">{t.landAgentsLede}</p>
           </div>
-          <div className="landing-agents">
-            <article className="landing-agent">
-              <h3>{t.extract}</h3>
-              <p>{t.landAgentExtract}</p>
-            </article>
-            <article className="landing-agent">
-              <h3>{t.risk}</h3>
-              <p>{t.landAgentRisk}</p>
-            </article>
-            <article className="landing-agent">
-              <h3>{t.memo}</h3>
-              <p>{t.landAgentMemo}</p>
-            </article>
-          </div>
+          <ol className="landing-pipeline-track">
+            {AGENTS.map((agent, index) => (
+              <li key={agent.titleKey} className="landing-pipeline-step">
+                {index > 0 ? (
+                  <span className="landing-pipeline-rail" aria-hidden="true">
+                    <i className="fa fa-long-arrow-right" />
+                  </span>
+                ) : null}
+                <article className="landing-pipeline-card">
+                  <div className="landing-pipeline-media">
+                    <img src={agent.image} alt={t[agent.altKey]} width={640} height={480} loading="lazy" />
+                    <span className="landing-pipeline-badge">{agent.step}</span>
+                  </div>
+                  <div className="landing-pipeline-body">
+                    <span className="landing-pipeline-icon" aria-hidden="true">
+                      <i className={`fa ${agent.icon}`} />
+                    </span>
+                    <h3 className="landing-pipeline-title">{t[agent.titleKey]}</h3>
+                    <p className="landing-pipeline-copy">{t[agent.bodyKey]}</p>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <section className="landing-footer-cta">
-          <h2 className="landing-section-title">{t.landReadyTitle}</h2>
-          <p className="landing-section-lede">{t.landReadyLede}</p>
-          <Link to={startPath} className={`${primaryBtn} landing-footer-btn`}>
-            {auth.user ? t.landCtaStart : t.navSignup}
-          </Link>
+        <section className="landing-footer-cta landing-footer-band">
+          <img
+            className="landing-footer-media"
+            src="/landing-library.jpg"
+            alt=""
+            width={800}
+            height={600}
+            loading="lazy"
+            aria-hidden="true"
+          />
+          <div className="landing-footer-veil" aria-hidden="true" />
+          <div className="landing-footer-copy">
+            <h2 className="landing-section-title">{t.landReadyTitle}</h2>
+            <p className="landing-section-lede">{t.landReadyLede}</p>
+            <Link to={startPath} className={`${primaryBtn} landing-footer-btn`}>
+              {auth.user ? t.landCtaStart : t.navSignup}
+            </Link>
+          </div>
         </section>
       </main>
     </div>

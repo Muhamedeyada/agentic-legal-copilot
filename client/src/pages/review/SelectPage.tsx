@@ -38,6 +38,7 @@ export function SelectPage() {
         <aside className="step-pane" aria-label={t.explorer}>
           <DocumentNavigator
             t={t}
+            variant="picker"
             items={review.items}
             selected={review.selected}
             clauses={[]}

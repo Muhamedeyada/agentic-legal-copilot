@@ -44,6 +44,8 @@ const app: Express = createApp({
   rag: services.rag,
   ingest: services.ingest,
   auth: services.auth,
+  authDurable: services.authDurable,
+  ...(services.databasePath ? { databasePath: services.databasePath } : {}),
 });
 
 export { app, services, config, createApp };
