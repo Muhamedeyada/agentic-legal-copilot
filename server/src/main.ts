@@ -2,7 +2,7 @@ import { app, services, config } from "./app.js";
 
 const server = app.listen(config.port, config.host, () => {
   console.log(
-    `[alc-server] D1T1 listening on http://${config.host}:${config.port} (provider=${config.llmProvider}, persistence=${services.databasePath ?? "memory"})`,
+    `[alc-server] D1T1 listening on http://${config.host}:${config.port} (provider=${config.llmProvider}, persistence=${services.databasePath ?? "memory"}, authDurable=${services.authDurable})`,
   );
 });
 

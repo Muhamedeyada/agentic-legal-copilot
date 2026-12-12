@@ -27,6 +27,8 @@ export interface HttpDeps {
   readonly rag: DirectRagUseCase;
   readonly ingest: IngestDocumentUseCase;
   readonly auth: AuthServices;
+  readonly authDurable?: boolean;
+  readonly databasePath?: string;
 }
 
 export function parseOrigins(raw: string): string | string[] {
@@ -62,8 +64,13 @@ export function createApp(deps: HttpDeps): Express {
     }),
   );
 
-  app.use("/health", healthRouter(deps.config));
-  app.use("/api/health", healthRouter(deps.config));
+  const health = healthRouter({
+    config: deps.config,
+    authDurable: deps.authDurable ?? Boolean(deps.databasePath),
+    ...(deps.databasePath ? { databasePath: deps.databasePath } : {}),
+  });
+  app.use("/health", health);
+  app.use("/api/health", health);
   app.use(
     "/api/auth",
     authRouter(deps.auth, {

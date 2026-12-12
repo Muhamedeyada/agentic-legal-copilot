@@ -10,7 +10,7 @@ import { CopyButton } from "./CopyButton";
 import { PrintMemo } from "./PrintMemo";
 import { CitationBadge } from "./CitationBadge";
 import { Skeleton } from "./Skeleton";
-import { Card, PaneTitle, fieldClass, ghostBtn, tone } from "./ui";
+import { ghostBtn, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
 
@@ -26,7 +26,6 @@ interface Props {
   onDraftChange: Dispatch<SetStateAction<string>>;
   draftPulse: number;
   counselId: string;
-  onCounselIdChange: (value: string) => void;
 }
 
 export function CounselGate({
@@ -41,7 +40,6 @@ export function CounselGate({
   onDraftChange,
   draftPulse,
   counselId,
-  onCounselIdChange,
 }: Props) {
   const auth = useAuth();
   const [draftFlash, setDraftFlash] = useState(false);
@@ -85,80 +83,90 @@ export function CounselGate({
 
   return (
     <>
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PaneTitle>{t.memoTitle}</PaneTitle>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <CopyButton text={draft} label={t.copyMemo} copiedLabel={t.copied} />
-          <button type="button" disabled={!memo} className={ghostBtn} onClick={() => window.print()}>
-            {t.printPdf}
-          </button>
-          <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
-            {t.exportMemo}
-          </button>
-        </div>
-      </div>
-      {drafting && !memo ? (
-        <div className="skeleton-bar mt-3" aria-hidden="true">
-          <span className="skeleton-bar-fill" />
-        </div>
-      ) : null}
-      {awaiting ? (
-        <p className={`type-label mt-2 rounded-lg px-3 py-2 font-medium ${tone.warning.box} ${tone.warning.text}`}>{t.awaitingHelp}</p>
-      ) : approved ? (
-        <p className={`type-label mt-2 rounded-lg px-3 py-2 font-medium ${tone.success.box} ${tone.success.text}`}>{t.completed}</p>
-      ) : snapshot?.rejectionReason ? (
-        <p className={`type-label mt-2 rounded-lg px-3 py-2 ${tone.danger.box} ${tone.danger.text}`}>
-          {t.rejected}: {snapshot.rejectionReason}
-        </p>
-      ) : null}
-      {drafting && !memo ? (
-        <LiveDraft t={t} locale={locale} liveMemo={liveMemo} />
-      ) : (
+      <div className="memo-desk">
+        <header className="memo-desk-toolbar">
+          <div>
+            <p className="memo-desk-kicker">{t.memoTitle}</p>
+            <h2 className="memo-desk-title">{contractTitle}</h2>
+          </div>
+          <div className="memo-desk-actions">
+            <CopyButton text={draft} label={t.copyMemo} copiedLabel={t.copied} />
+            <button type="button" disabled={!memo} className={ghostBtn} onClick={() => window.print()}>
+              <i className="fa fa-print" aria-hidden="true" /> {t.printPdf}
+            </button>
+            <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
+              <i className="fa fa-download" aria-hidden="true" /> {t.exportMemo}
+            </button>
+          </div>
+        </header>
+
+        {awaiting ? (
+          <p className={`memo-desk-banner ${tone.warning.box} ${tone.warning.text}`}>{t.awaitingHelp}</p>
+        ) : approved ? (
+          <p className={`memo-desk-banner ${tone.success.box} ${tone.success.text}`}>{t.completed}</p>
+        ) : snapshot?.rejectionReason ? (
+          <p className={`memo-desk-banner ${tone.danger.box} ${tone.danger.text}`}>
+            {t.rejected}: {snapshot.rejectionReason}
+          </p>
+        ) : null}
+
+        {drafting && !memo ? (
+          <div className="skeleton-bar" aria-hidden="true">
+            <span className="skeleton-bar-fill" />
+          </div>
+        ) : null}
+
         <MemoBody memo={memo} />
-      )}
-      <label className="type-caption mt-3 block font-semibold text-body">
-        {t.editBody}
-        <textarea
-          id="counsel-memo-draft"
-          className={`${fieldClass} max-h-48 min-h-32 font-sans leading-relaxed ${draftFlash ? "clause-flash" : ""}`}
-          rows={7}
-          dir={locale === "ar" ? "rtl" : "ltr"}
-          value={draft}
-          onChange={(e) => onDraftChange(e.target.value)}
-          placeholder={memo?.bodyEn ?? memo?.bodyAr ?? ""}
-        />
-      </label>
-      <div className="type-caption mt-3 block font-semibold text-body">
-        <span>{t.counselId}</span>
-        {isCounsel ? (
-          <input className={fieldClass} value={counselId} readOnly />
-        ) : (
-          <>
-            <input
-              className={fieldClass}
-              value={counselId}
-              onChange={(e) => onCounselIdChange(e.target.value)}
-              placeholder={t.counselId}
-            />
-            <p className="mt-1 font-normal text-muted">{t.authCounselOnly}</p>
-          </>
-        )}
+
+        <div className="memo-desk-editor">
+          {drafting && !memo ? (
+            <LiveDraft t={t} locale={locale} liveMemo={liveMemo} />
+          ) : (
+            <label className="memo-desk-field">
+              <span className="memo-desk-field-label">
+                {t.editBody}
+                {!isCounsel ? <span className="memo-desk-field-note">{t.authAnalystDraftHint}</span> : null}
+              </span>
+              <textarea
+                id="counsel-memo-draft"
+                className={`memo-desk-textarea ${draftFlash ? "clause-flash" : ""}`}
+                dir={locale === "ar" ? "rtl" : "ltr"}
+                value={draft}
+                readOnly={!isCounsel}
+                onChange={(e) => {
+                  if (isCounsel) onDraftChange(e.target.value);
+                }}
+                placeholder={memo?.bodyEn ?? memo?.bodyAr ?? ""}
+              />
+            </label>
+          )}
+        </div>
+
+        <footer className="memo-desk-footer">
+          <div className="memo-desk-signer">
+            <span className="memo-desk-field-label">{t.counselId}</span>
+            {isCounsel ? (
+              <p className="memo-desk-signer-name">{counselId || auth.user?.displayName || ""}</p>
+            ) : (
+              <p className="memo-desk-field-note">{t.authCounselOnly}</p>
+            )}
+          </div>
+        </footer>
       </div>
-    </Card>
-    {typeof document !== "undefined"
-      ? createPortal(
-          <PrintMemo
-            t={t}
-            locale={locale}
-            snapshot={snapshot}
-            contractTitle={contractTitle}
-            counselId={counselId}
-            findings={findings}
-          />,
-          document.body,
-        )
-      : null}
+
+      {typeof document !== "undefined"
+        ? createPortal(
+            <PrintMemo
+              t={t}
+              locale={locale}
+              snapshot={snapshot}
+              contractTitle={contractTitle}
+              counselId={counselId}
+              findings={findings}
+            />,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -175,7 +183,7 @@ function LiveDraft({ t, locale, liveMemo }: { t: T; locale: UiLocale; liveMemo: 
 
   if (text.length === 0) {
     return (
-      <div className="mt-3 space-y-2">
+      <div className="memo-desk-streaming space-y-2">
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-11/12" />
         <Skeleton className="h-24 w-full" />
@@ -183,14 +191,14 @@ function LiveDraft({ t, locale, liveMemo }: { t: T; locale: UiLocale; liveMemo: 
     );
   }
   return (
-    <div className="mt-3 rounded-lg border border-line bg-surface-muted p-3" aria-busy="true">
-      <p role="status" className="type-kicker text-muted">
+    <div className="memo-desk-streaming" aria-busy="true">
+      <p role="status" className="memo-desk-kicker">
         {t.memoStreaming}
       </p>
       <div
         ref={scroller}
         dir={preferAr ? "rtl" : "ltr"}
-        className="type-body mt-1.5 max-h-72 overflow-y-auto font-sans whitespace-pre-wrap text-ink"
+        className="memo-desk-stream-body"
       >
         {text}
         <span className="typing-caret" aria-hidden="true" />
@@ -204,7 +212,7 @@ function MemoBody({ memo }: { memo?: ReviewMemo }) {
     return null;
   }
   return (
-    <div className="mt-3 flex flex-wrap gap-1.5">
+    <div className="memo-desk-citations">
       {memo.citations.map((c, i) => (
         <CitationBadge
           key={c.id}

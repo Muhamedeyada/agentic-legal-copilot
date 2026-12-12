@@ -172,6 +172,23 @@ export async function cancelRun(runId: string): Promise<void> {
   });
 }
 
+export class DecisionError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function parseDecisionError(res: Response, fallback: string): Promise<never> {
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (res.status === 403) {
+    throw new DecisionError(403, data.message ?? data.error ?? "Counsel role required.");
+  }
+  throw new DecisionError(res.status, data.message ?? fallback);
+}
+
 export async function approveRun(runId: string, counselId: string): Promise<WorkflowSnapshot> {
   const res = await fetch(`${base}/api/workflow/${encodeURIComponent(runId)}/approve`, {
     method: "POST",
@@ -179,7 +196,7 @@ export async function approveRun(runId: string, counselId: string): Promise<Work
     body: JSON.stringify({ counselId }),
   });
   if (!res.ok) {
-    throw new Error("Approve failed");
+    await parseDecisionError(res, "Approve failed");
   }
   return parseJson<WorkflowSnapshot>(res);
 }
@@ -195,7 +212,7 @@ export async function rejectRun(
     body: JSON.stringify({ counselId, reason, comments: reason }),
   });
   if (!res.ok) {
-    throw new Error("Reject failed");
+    await parseDecisionError(res, "Reject failed");
   }
   return parseJson<WorkflowSnapshot>(res);
 }
@@ -211,7 +228,7 @@ export async function editAndApproveRun(
     body: JSON.stringify({ counselId, ...edited }),
   });
   if (!res.ok) {
-    throw new Error("Edit-and-approve failed");
+    await parseDecisionError(res, "Edit-and-approve failed");
   }
   return parseJson<WorkflowSnapshot>(res);
 }

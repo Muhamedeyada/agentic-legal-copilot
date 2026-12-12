@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router-dom";
 import { copy } from "../../copy";
 import { useLocale } from "../../locale";
+import { useAuth } from "../../context/AuthContext";
 import { useReview } from "../../context/ReviewContext";
 import { CounselGate } from "../../components/CounselGate";
 import { ApprovalBar } from "../../components/ApprovalBar";
@@ -8,11 +9,14 @@ import { AgentStepper } from "../../components/AgentStepper";
 import { TraceDrawer } from "../../components/TraceDrawer";
 import { StepPageHeader } from "../../components/StepPageHeader";
 import { accentBtn, secondaryBtn } from "../../components/ui";
+import { canDecideMemo } from "../../lib/roles";
 
 export function MemoPage() {
   const { locale } = useLocale();
   const t = copy[locale];
+  const auth = useAuth();
   const review = useReview();
+  const canDecide = canDecideMemo(auth.user?.role);
 
   if (!review.selected) return <Navigate to="/review/select" replace />;
   if (!review.runId && !review.snapshot?.memo) {
@@ -20,7 +24,7 @@ export function MemoPage() {
   }
 
   return (
-    <div className="step-page">
+    <div className="step-page memo-page">
       <StepPageHeader
         step={4}
         kicker={t.stepOf.replace("{n}", "4").replace("{total}", "5")}
@@ -44,7 +48,7 @@ export function MemoPage() {
       </div>
 
       <div className="step-page-grid step-page-grid-memo">
-        <section className="step-pane step-pane-scroll step-pane-pad">
+        <section className="step-pane memo-pane" aria-label={t.memoTitle}>
           <CounselGate
             t={t}
             locale={locale}
@@ -57,10 +61,9 @@ export function MemoPage() {
             onDraftChange={review.setMemoDraft}
             draftPulse={review.draftPulse}
             counselId={review.counselId}
-            onCounselIdChange={review.setCounselId}
           />
         </section>
-        <aside className="step-pane step-pane-scroll step-pane-pad">
+        <aside className="step-pane memo-side" aria-label={t.trace}>
           <TraceDrawer t={t} snapshot={review.snapshot} liveTokens={review.liveTokens} inline />
         </aside>
       </div>
@@ -70,6 +73,7 @@ export function MemoPage() {
           t={t}
           snapshot={review.snapshot}
           busy={review.deciding}
+          canDecide={canDecide}
           draft={review.memoDraft}
           reason={review.reason}
           onReasonChange={review.setReason}

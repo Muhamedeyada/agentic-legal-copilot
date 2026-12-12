@@ -3,14 +3,24 @@ import type { AuthServices } from "../../../infrastructure/composition.js";
 import {
   AuthConflictError,
   AuthValidationError,
+  type AuthSession,
 } from "../../../application/auth/register-user.js";
 import { AuthCredentialsError } from "../../../application/auth/login-user.js";
 import { authenticate } from "../middleware/auth.js";
 import type { UserRole } from "../../../domain/entities/user.js";
 import { toPublicUser } from "../../../domain/entities/user.js";
+import { permissionsFor } from "../../../domain/auth/permissions.js";
 
 function isRole(value: unknown): value is UserRole {
   return value === "analyst" || value === "counsel";
+}
+
+function sessionBody(session: AuthSession) {
+  return {
+    token: session.token,
+    user: session.user,
+    permissions: permissionsFor(session.user.role),
+  };
 }
 
 export function authRouter(auth: AuthServices, legacyTokens: {
@@ -33,7 +43,7 @@ export function authRouter(auth: AuthServices, legacyTokens: {
         displayName: typeof body.displayName === "string" ? body.displayName : "",
         role: isRole(body.role) ? body.role : "analyst",
       });
-      res.status(201).json(session);
+      res.status(201).json(sessionBody(session));
     } catch (err) {
       if (err instanceof AuthValidationError) {
         res.status(400).json({ error: err.code, message: err.message });
@@ -54,7 +64,7 @@ export function authRouter(auth: AuthServices, legacyTokens: {
         email: typeof body.email === "string" ? body.email : "",
         password: typeof body.password === "string" ? body.password : "",
       });
-      res.status(200).json(session);
+      res.status(200).json(sessionBody(session));
     } catch (err) {
       if (err instanceof AuthValidationError) {
         res.status(400).json({ error: err.code, message: err.message });
@@ -78,14 +88,14 @@ export function authRouter(auth: AuthServices, legacyTokens: {
         return;
       }
       if (userId.startsWith("demo-")) {
-        res.status(200).json({
-          user: {
-            id: userId,
-            email: `${req.user?.role}@demo.local`,
-            displayName: req.user?.role === "counsel" ? "Demo Counsel" : "Demo Analyst",
-            role: req.user?.role,
-          },
-        });
+        const role = req.user?.role === "counsel" ? "counsel" : "analyst";
+        const user = {
+          id: userId,
+          email: `${role}@demo.local`,
+          displayName: role === "counsel" ? "Demo Counsel" : "Demo Analyst",
+          role,
+        };
+        res.status(200).json({ user, permissions: permissionsFor(role) });
         return;
       }
       const stored = await auth.users.findById(userId);
@@ -93,7 +103,8 @@ export function authRouter(auth: AuthServices, legacyTokens: {
         res.status(401).json({ error: "UNAUTHENTICATED", message: "User no longer exists." });
         return;
       }
-      res.status(200).json({ user: toPublicUser(stored) });
+      const user = toPublicUser(stored);
+      res.status(200).json({ user, permissions: permissionsFor(user.role) });
     },
   );
 

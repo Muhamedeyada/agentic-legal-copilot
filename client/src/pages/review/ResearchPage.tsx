@@ -16,7 +16,7 @@ export function ResearchPage() {
   const ragCitations = review.rag?.citations ?? [];
 
   return (
-    <div className="step-page">
+    <div className="step-page research-page">
       <StepPageHeader
         step={5}
         kicker={t.stepOf.replace("{n}", "5").replace("{total}", "5")}
@@ -31,20 +31,22 @@ export function ResearchPage() {
       />
 
       <div className="step-page-grid step-page-grid-research">
-        <section className="step-pane step-pane-scroll step-pane-pad">
+        <section className="step-pane research-main" aria-label={t.rag}>
           <RagChat
             t={t}
             locale={locale}
-            {...(review.selected ? { documentId: review.selected.id } : {})}
+            {...(review.selected
+              ? { documentId: review.selected.id, documentTitle: review.selected.title }
+              : {})}
             result={review.rag}
             busy={review.ragBusy}
             onAsk={review.handleAsk}
           />
         </section>
-        <aside className="step-pane step-pane-scroll step-pane-pad">
-          <div className="step-aside-stack">
+        <aside className="step-pane research-side" aria-label={t.citations}>
+          <div className="research-side-stack">
             <CitationsPanel t={t} memoCitations={memoCitations} ragCitations={ragCitations} />
-            <p className="step-aside-note">
+            <p className="research-scope-note">
               {!review.selected
                 ? t.stepResearchNoDoc
                 : t.stepResearchScoped.replace("{title}", review.selected.title)}

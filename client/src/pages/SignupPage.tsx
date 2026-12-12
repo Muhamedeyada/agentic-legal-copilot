@@ -3,14 +3,17 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthApiError, type UserRole } from "../api/auth";
 import { copy } from "../copy";
 import { useAuth } from "../context/AuthContext";
+import { useAuthDurable } from "../hooks/useAuthDurable";
 import { useLocale } from "../locale";
 import { AppChrome } from "../components/AppChrome";
+import { PasswordField } from "../components/PasswordField";
 import { accentBtn } from "../components/ui";
 
 export function SignupPage() {
   const { locale } = useLocale();
   const t = copy[locale];
   const auth = useAuth();
+  const authDurable = useAuthDurable();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/review/select";
@@ -42,7 +45,7 @@ export function SignupPage() {
 
   return (
     <div className="app-shell landing-shell print:hidden">
-      <AppChrome health={null} />
+      <AppChrome />
       <main className="auth-split">
         <aside className="auth-visual" aria-hidden="true">
           <img src="/counsel-desk.jpg" alt="" className="auth-visual-media" />
@@ -55,6 +58,11 @@ export function SignupPage() {
               <h1 className="auth-title">{t.authSignupTitle}</h1>
               <p className="auth-lede">{t.authSignupLede}</p>
             </header>
+            {authDurable === false ? (
+              <p className="auth-ephemeral" role="status">
+                {t.authEphemeralWarn}
+              </p>
+            ) : null}
             <form className="auth-form" onSubmit={onSubmit}>
               <label className="auth-field">
                 <span>{t.authDisplayName}</span>
@@ -80,18 +88,14 @@ export function SignupPage() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
-              <label className="auth-field">
-                <span>{t.authPassword}</span>
-                <input
-                  className="auth-input"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
+              <PasswordField
+                label={t.authPassword}
+                value={password}
+                onChange={setPassword}
+                autoComplete="new-password"
+                showLabel={t.authShowPassword}
+                hideLabel={t.authHidePassword}
+              />
               <fieldset className="auth-role">
                 <legend>{t.authRole}</legend>
                 <div className="auth-role-grid">
@@ -103,7 +107,8 @@ export function SignupPage() {
                       checked={role === "analyst"}
                       onChange={() => setRole("analyst")}
                     />
-                    <span>{t.authRoleAnalyst}</span>
+                    <span className="auth-role-name">{t.authRoleAnalyst}</span>
+                    <span className="auth-role-caps">{t.authRoleAnalystCaps}</span>
                   </label>
                   <label className={`auth-role-option ${role === "counsel" ? "is-active" : ""}`}>
                     <input
@@ -113,7 +118,8 @@ export function SignupPage() {
                       checked={role === "counsel"}
                       onChange={() => setRole("counsel")}
                     />
-                    <span>{t.authRoleCounsel}</span>
+                    <span className="auth-role-name">{t.authRoleCounsel}</span>
+                    <span className="auth-role-caps">{t.authRoleCounselCaps}</span>
                   </label>
                 </div>
                 <p className="auth-role-hint">{t.authRoleHint}</p>
