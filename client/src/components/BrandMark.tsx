@@ -15,20 +15,15 @@ export function BrandMark({
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="7" fill="currentColor" className="brand-mark-plate" />
-      <path
-        d="M9.5 7.5h9.2L22.5 11v13.5a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"
-        className="brand-mark-doc"
-      />
-      <path d="M18.7 7.5V11h3.8" className="brand-mark-fold" />
-      <path d="M11.5 15h9M11.5 18h9M11.5 21h6.5" className="brand-mark-lines" strokeLinecap="round" />
-      <circle cx="22.2" cy="21.8" r="4.2" className="brand-mark-seal" />
-      <path
-        d="M20.3 21.8l1.2 1.2 2.4-2.5"
-        className="brand-mark-check"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <rect width="32" height="32" rx="2" className="brand-mark-plate" />
+      {/* Classical pediment + columns — Digital Law style mark */}
+      <path d="M6.5 13.5 L16 7.5 L25.5 13.5 Z" className="brand-mark-columns" />
+      <path d="M7.5 13.5h17" className="brand-mark-base" strokeLinecap="square" />
+      <rect x="9.2" y="14.2" width="2.6" height="7.2" className="brand-mark-columns" />
+      <rect x="14.7" y="14.2" width="2.6" height="7.2" className="brand-mark-columns" />
+      <rect x="20.2" y="14.2" width="2.6" height="7.2" className="brand-mark-columns" />
+      <path d="M7 22.5h18" className="brand-mark-base" strokeWidth="2" strokeLinecap="square" />
+      <path d="M8.5 24.2h15" className="brand-mark-base" strokeLinecap="square" />
     </svg>
   );
 }

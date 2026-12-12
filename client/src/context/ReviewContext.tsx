@@ -16,6 +16,7 @@ import {
   approveRun,
   askRag,
   cancelRun,
+  DecisionError,
   editAndApproveRun,
   fetchHealth,
   getContract,
@@ -25,8 +26,10 @@ import {
   uploadContractFile,
   UploadError,
 } from "../api/client";
+import { canDecideMemo } from "../lib/roles";
 import type { ContractRecord, ContractSummary, RagAnswer, WorkflowSnapshot } from "../api/types";
 import { useWorkflowStream, type LiveProgress } from "../hooks/useWorkflowStream";
+import { getReviewLanguagePref } from "../lib/preferences";
 
 export type ReviewStepId = "select" | "extract" | "risks" | "memo" | "research";
 
@@ -156,9 +159,14 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
     if (!selected) return;
     setBusy(true);
     try {
+      const pref = getReviewLanguagePref();
+      const language =
+        pref === "both" && (selected.language === "ar" || selected.language === "en")
+          ? selected.language
+          : pref;
       const started = await startWorkflow({
         contractId: selected.id,
-        language: selected.language,
+        language,
         text: selected.text,
       });
       setMemoDraft("");
@@ -171,17 +179,25 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
 
   const decide = useCallback(
     async (action: () => Promise<WorkflowSnapshot>, success: string): Promise<void> => {
+      if (!canDecideMemo(auth.user?.role)) {
+        setToast(t.authCounselOnly);
+        return;
+      }
       setDeciding(true);
       try {
         setSnapshot(await action());
         setToast(success);
-      } catch {
-        setToast(t.actionFailed);
+      } catch (err) {
+        if (err instanceof DecisionError && err.status === 403) {
+          setToast(t.authCounselOnly);
+        } else {
+          setToast(t.actionFailed);
+        }
       } finally {
         setDeciding(false);
       }
     },
-    [setSnapshot, t.actionFailed],
+    [auth.user?.role, setSnapshot, t.actionFailed, t.authCounselOnly],
   );
 
   const handleCancel = useCallback(async (): Promise<void> => {
@@ -189,15 +205,17 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
     await cancelRun(runId);
   }, [runId]);
 
+  const signerId = auth.user?.displayName?.trim() || counselId;
+
   const handleApprove = useCallback(async (): Promise<void> => {
     if (!runId) return;
-    await decide(() => approveRun(runId, counselId), t.approvedToast);
-  }, [runId, counselId, decide, t.approvedToast]);
+    await decide(() => approveRun(runId, signerId), t.approvedToast);
+  }, [runId, signerId, decide, t.approvedToast]);
 
   const handleReject = useCallback(async (): Promise<void> => {
     if (!runId) return;
-    await decide(() => rejectRun(runId, reason, counselId), t.rejectedToast);
-  }, [runId, reason, counselId, decide, t.rejectedToast]);
+    await decide(() => rejectRun(runId, reason, signerId), t.rejectedToast);
+  }, [runId, reason, signerId, decide, t.rejectedToast]);
 
   const handleEditApprove = useCallback(async (): Promise<void> => {
     if (!runId) return;
@@ -205,12 +223,12 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       () =>
         editAndApproveRun(
           runId,
-          counselId,
+          signerId,
           locale === "ar" ? { bodyAr: memoDraft } : { bodyEn: memoDraft },
         ),
       t.editedToast,
     );
-  }, [runId, counselId, locale, memoDraft, decide, t.editedToast]);
+  }, [runId, signerId, locale, memoDraft, decide, t.editedToast]);
 
   const handleAsk = useCallback(
     (query: string): void => {

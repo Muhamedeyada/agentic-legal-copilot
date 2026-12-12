@@ -3,14 +3,17 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthApiError } from "../api/auth";
 import { copy } from "../copy";
 import { useAuth } from "../context/AuthContext";
+import { useAuthDurable } from "../hooks/useAuthDurable";
 import { useLocale } from "../locale";
 import { AppChrome } from "../components/AppChrome";
+import { PasswordField } from "../components/PasswordField";
 import { accentBtn } from "../components/ui";
 
 export function LoginPage() {
   const { locale } = useLocale();
   const t = copy[locale];
   const auth = useAuth();
+  const authDurable = useAuthDurable();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/review/select";
@@ -32,7 +35,8 @@ export function LoginPage() {
       await auth.login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof AuthApiError ? err.message : t.authFailed);
+      const base = err instanceof AuthApiError ? err.message : t.authFailed;
+      setError(authDurable === false ? `${base} ${t.authEphemeralWarn}` : base);
     } finally {
       setBusy(false);
     }
@@ -40,7 +44,7 @@ export function LoginPage() {
 
   return (
     <div className="app-shell landing-shell print:hidden">
-      <AppChrome health={null} />
+      <AppChrome />
       <main className="auth-split">
         <aside className="auth-visual" aria-hidden="true">
           <img src="/counsel-desk.jpg" alt="" className="auth-visual-media" />
@@ -53,6 +57,11 @@ export function LoginPage() {
               <h1 className="auth-title">{t.authLoginTitle}</h1>
               <p className="auth-lede">{t.authLoginLede}</p>
             </header>
+            {authDurable === false ? (
+              <p className="auth-ephemeral" role="status">
+                {t.authEphemeralWarn}
+              </p>
+            ) : null}
             <form className="auth-form" onSubmit={onSubmit}>
               <label className="auth-field">
                 <span>{t.authEmail}</span>
@@ -65,18 +74,14 @@ export function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
-              <label className="auth-field">
-                <span>{t.authPassword}</span>
-                <input
-                  className="auth-input"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
+              <PasswordField
+                label={t.authPassword}
+                value={password}
+                onChange={setPassword}
+                autoComplete="current-password"
+                showLabel={t.authShowPassword}
+                hideLabel={t.authHidePassword}
+              />
               {error ? (
                 <p className="auth-error" role="alert">
                   {error}

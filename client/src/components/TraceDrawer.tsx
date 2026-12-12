@@ -17,6 +17,7 @@ export function TraceDrawer({
   inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const traces = snapshot?.traces ?? [];
   const tools = traces.filter((tr) => tr.toolName);
   const latency = traces.reduce((sum, tr) => sum + tr.latencyMs, 0);
@@ -26,47 +27,75 @@ export function TraceDrawer({
 
   if (inline) {
     return (
-      <div className="space-y-3 p-3">
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="type-kicker text-muted">{t.runId}</p>
-            <p className="type-caption mt-0.5 truncate font-mono text-ink">{snapshot?.runId ?? "—"}</p>
+      <div className="run-summary">
+        <header className="run-summary-head">
+          <h2 className="run-summary-title">
+            <i className="fa fa-line-chart" aria-hidden="true" />
+            {t.trace}
+          </h2>
+          <p className="run-summary-hint">{t.traceHint}</p>
+        </header>
+
+        <div className="run-summary-stats">
+          <div className="run-stat">
+            <span className="run-stat-label">{t.tokens}</span>
+            <span className="run-stat-value">{tokens.toLocaleString()}</span>
           </div>
-          <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="type-kicker text-muted">{t.tokens}</p>
-            <p className="type-caption mt-0.5 font-mono text-ink">{tokens.toLocaleString()}</p>
+          <div className="run-stat">
+            <span className="run-stat-label">{t.tools}</span>
+            <span className="run-stat-value">{tools.length}</span>
           </div>
-          <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="type-kicker text-muted">{t.tools}</p>
-            <p className="type-caption mt-0.5 font-mono text-ink">{tools.length}</p>
+          <div className="run-stat">
+            <span className="run-stat-label">{t.latency}</span>
+            <span className="run-stat-value">{latency > 999 ? `${(latency / 1000).toFixed(1)}s` : `${latency}ms`}</span>
           </div>
-          <div className="rounded-lg border border-line bg-surface-muted p-2.5">
-            <p className="type-kicker text-muted">{t.latency}</p>
-            <p className="type-caption mt-0.5 font-mono text-ink">{latency}ms</p>
+          <div className="run-stat run-stat-wide">
+            <span className="run-stat-label">{t.runId}</span>
+            <span className="run-stat-value run-stat-mono" title={snapshot?.runId}>
+              {snapshot?.runId ? truncateId(snapshot.runId) : "—"}
+            </span>
           </div>
         </div>
 
-        {traces.length === 0 ? (
-          <p className="type-ui text-muted">{t.traceHint}</p>
-        ) : (
-          <ol className="space-y-1.5">
-            {traces.map((tr, i) => (
-              <li key={`${tr.at}-${i}`} className="type-caption rounded-lg border border-line bg-surface-muted px-2.5 py-2 font-mono text-body">
-                <span className="text-muted">{tr.at}</span>
-                {" · "}
-                <span className="font-semibold text-ink">{tr.step}</span>
-                {tr.agentId ? ` · ${tr.agentId}` : ""}
-                {tr.toolName ? <span className="text-accent"> · {tr.toolName}</span> : ""}
-                {" · "}
-                <span className="text-muted">{tr.latencyMs}ms</span>
-                {tr.tokenUsage
-                  ? ` · ${tr.tokenUsage.promptTokens}+${tr.tokenUsage.completionTokens} tok`
-                  : ""}
-                {tr.error ? <span className="text-rose-500"> · {tr.error}</span> : ""}
-              </li>
-            ))}
-          </ol>
-        )}
+        <button
+          type="button"
+          className={`run-log-toggle ${focusRing}`}
+          aria-expanded={logOpen}
+          onClick={() => setLogOpen((v) => !v)}
+        >
+          <span>
+            <i className={`fa ${logOpen ? "fa-chevron-up" : "fa-chevron-down"}`} aria-hidden="true" />
+            {logOpen ? t.traceHideLog : t.traceShowLog}
+          </span>
+          <span className="run-log-count">{traces.length}</span>
+        </button>
+
+        {logOpen ? (
+          traces.length === 0 ? (
+            <p className="run-log-empty">{t.traceHint}</p>
+          ) : (
+            <ol className="run-log-list">
+              {traces.map((tr, i) => (
+                <li key={`${tr.at}-${i}`} className="run-log-item">
+                  <div className="run-log-top">
+                    <span className="run-log-step">{tr.step}</span>
+                    <span className="run-log-ms">{tr.latencyMs}ms</span>
+                  </div>
+                  <p className="run-log-detail">
+                    {tr.agentId ? <span>{tr.agentId}</span> : null}
+                    {tr.toolName ? <span className="run-log-tool">{tr.toolName}</span> : null}
+                    {tr.tokenUsage ? (
+                      <span>
+                        {tr.tokenUsage.promptTokens}+{tr.tokenUsage.completionTokens} {t.tokens}
+                      </span>
+                    ) : null}
+                  </p>
+                  {tr.error ? <p className="run-log-error">{tr.error}</p> : null}
+                </li>
+              ))}
+            </ol>
+          )
+        ) : null}
       </div>
     );
   }
@@ -102,7 +131,7 @@ export function TraceDrawer({
               <li>{t.traceHint}</li>
             ) : (
               traces.map((tr, i) => (
-                <li key={`${tr.at}-${i}`} className="rounded-lg border border-line bg-surface-muted px-2.5 py-2">
+                <li key={`${tr.at}-${i}`} className="rounded-sm border border-line bg-surface-muted px-2.5 py-2">
                   {tr.at} · {tr.step}
                   {tr.agentId ? ` · ${tr.agentId}` : ""}
                   {tr.toolName ? ` · ${tr.toolName}` : ""} · {tr.latencyMs}ms
@@ -116,4 +145,9 @@ export function TraceDrawer({
       ) : null}
     </footer>
   );
+}
+
+function truncateId(id: string): string {
+  if (id.length <= 18) return id;
+  return `${id.slice(0, 8)}…${id.slice(-6)}`;
 }
