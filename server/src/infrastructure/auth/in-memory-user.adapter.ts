@@ -24,4 +24,13 @@ export class InMemoryUserRepository implements UserRepositoryPort {
     this.byEmail.set(email, stored.id);
     return stored;
   }
+
+  async updatePassword(userId: string, passwordHash: string): Promise<boolean> {
+    const existing = this.byId.get(userId);
+    if (!existing) {
+      return false;
+    }
+    this.byId.set(userId, { ...existing, passwordHash });
+    return true;
+  }
 }

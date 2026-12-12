@@ -9,6 +9,7 @@ export interface AppConfig {
   readonly openaiChatModel: string;
   readonly localLlmBaseUrl: string;
   readonly localLlmModel: string;
+  readonly allowMockLlm: boolean;
   readonly requireCounselApproval: boolean;
   readonly defaultLocale: "ar" | "en";
   readonly corpusDir: string;
@@ -63,6 +64,13 @@ export function loadConfig(): AppConfig {
     nodeEnv === "test" ? ":memory:" : isServerless ? "/tmp/app.db" : "";
   const defaultPersistence =
     isServerless && !process.env.DATABASE_URL ? "memory" : "sqlite";
+  const allowMockExplicit = env("ALLOW_MOCK_LLM", "");
+  const allowMockLlm =
+    allowMockExplicit === "true"
+      ? true
+      : allowMockExplicit === "false"
+        ? false
+        : nodeEnv === "test";
   return {
     nodeEnv,
     port: Number(env("PORT", "3001")),
@@ -74,6 +82,7 @@ export function loadConfig(): AppConfig {
     openaiChatModel: env("OPENAI_CHAT_MODEL", "gpt-4o-mini"),
     localLlmBaseUrl: env("LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434/v1"),
     localLlmModel: env("LOCAL_LLM_MODEL", "llama3.1"),
+    allowMockLlm,
     requireCounselApproval: env("REQUIRE_COUNSEL_APPROVAL", "true") !== "false",
     defaultLocale: env("DEFAULT_LOCALE", "en") === "ar" ? "ar" : "en",
     corpusDir: env("CORPUS_DIR", ""),

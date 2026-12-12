@@ -13,7 +13,6 @@ interface UploadRow {
   text: string;
 }
 
-/** Synthetic corpus from disk (read-only) plus uploaded contracts persisted in SQLite. */
 export class SqliteContractCatalogAdapter implements ContractCatalogPort {
   private readonly insert;
   private readonly selectOne;

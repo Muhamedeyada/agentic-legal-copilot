@@ -29,6 +29,10 @@ import {
 import { canDecideMemo } from "../lib/roles";
 import type { ContractRecord, ContractSummary, RagAnswer, WorkflowSnapshot } from "../api/types";
 import { useWorkflowStream, type LiveProgress } from "../hooks/useWorkflowStream";
+import {
+  type ClauseCounselStatus,
+  type ClauseReviewMap,
+} from "../lib/clause-review";
 import { getReviewLanguagePref } from "../lib/preferences";
 
 export type ReviewStepId = "select" | "extract" | "risks" | "memo" | "research";
@@ -42,6 +46,8 @@ type ReviewContextValue = {
   deciding: boolean;
   ragBusy: boolean;
   rag: RagAnswer | null;
+  ragStreamText: string;
+  ragStreamPhase: "idle" | "retrieving" | "generating";
   memoDraft: string;
   draftPulse: number;
   counselId: string;
@@ -56,8 +62,19 @@ type ReviewContextValue = {
   liveMemo: ReturnType<typeof useWorkflowStream>["liveMemo"];
   liveClauses: ReturnType<typeof useWorkflowStream>["clauses"];
   liveFindings: ReturnType<typeof useWorkflowStream>["findings"];
+  clauseReviews: ClauseReviewMap;
   tokens: number;
   streaming: boolean;
+  upsertClauseReview: (
+    clauseId: string,
+    input: {
+      status: ClauseCounselStatus;
+      editedTitle?: string;
+      editedText?: string;
+      note?: string;
+    },
+  ) => void;
+  quickClauseStatus: (clauseId: string, status: ClauseCounselStatus) => void;
   setCounselId: (id: string) => void;
   setReason: (reason: string) => void;
   setMemoDraft: Dispatch<SetStateAction<string>>;
@@ -69,7 +86,7 @@ type ReviewContextValue = {
   handleApprove: () => Promise<void>;
   handleReject: () => Promise<void>;
   handleEditApprove: () => Promise<void>;
-  handleAsk: (query: string) => void;
+  handleAsk: (query: string, scope?: "contract" | "library") => void;
   applyPlaybookToMemo: (block: string) => "applied" | "duplicate";
 };
 
@@ -86,12 +103,15 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   const [deciding, setDeciding] = useState(false);
   const [ragBusy, setRagBusy] = useState(false);
   const [rag, setRag] = useState<RagAnswer | null>(null);
+  const [ragStreamText, setRagStreamText] = useState("");
+  const [ragStreamPhase, setRagStreamPhase] = useState<"idle" | "retrieving" | "generating">("idle");
   const [memoDraft, setMemoDraft] = useState("");
   const [draftPulse, setDraftPulse] = useState(0);
   const auth = useAuth();
   const [counselId, setCounselId] = useState(auth.user?.displayName ?? "");
   const [reason, setReason] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [clauseReviews, setClauseReviews] = useState<ClauseReviewMap>({});
   const { snapshot, setSnapshot, clauses, findings, progress, lastEvent, liveTokens, liveMemo } =
     useWorkflowStream(runId);
 
@@ -121,9 +141,52 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   function resetRun(): void {
     setRunId(null);
     setRag(null);
+    setRagStreamText("");
+    setRagStreamPhase("idle");
     setMemoDraft("");
     setReason("");
+    setClauseReviews({});
   }
+
+  const upsertClauseReview = useCallback(
+    (
+      clauseId: string,
+      input: {
+        status: ClauseCounselStatus;
+        editedTitle?: string;
+        editedText?: string;
+        note?: string;
+      },
+    ): void => {
+      setClauseReviews((prev) => ({
+        ...prev,
+        [clauseId]: {
+          status: input.status,
+          updatedAt: new Date().toISOString(),
+          ...(input.editedTitle !== undefined ? { editedTitle: input.editedTitle } : {}),
+          ...(input.editedText !== undefined ? { editedText: input.editedText } : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+        },
+      }));
+    },
+    [],
+  );
+
+  const quickClauseStatus = useCallback((clauseId: string, status: ClauseCounselStatus): void => {
+    setClauseReviews((prev) => {
+      const existing = prev[clauseId];
+      return {
+        ...prev,
+        [clauseId]: {
+          status,
+          updatedAt: new Date().toISOString(),
+          ...(existing?.editedTitle ? { editedTitle: existing.editedTitle } : {}),
+          ...(existing?.editedText ? { editedText: existing.editedText } : {}),
+          ...(existing?.note ? { note: existing.note } : {}),
+        },
+      };
+    });
+  }, []);
 
   const handleSelect = useCallback(async (id: string): Promise<void> => {
     setSelected(await getContract(id));
@@ -171,6 +234,7 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       });
       setMemoDraft("");
       setReason("");
+      setClauseReviews({});
       setRunId(started.runId);
     } finally {
       setBusy(false);
@@ -231,18 +295,50 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   }, [runId, signerId, locale, memoDraft, decide, t.editedToast]);
 
   const handleAsk = useCallback(
-    (query: string): void => {
+    (query: string, scope: "contract" | "library" = "contract"): void => {
+      const useLibrary = scope === "library" || !selected;
+      if (!useLibrary && !selected) {
+        setToast(t.askNeedsDocument);
+        setRag({
+          answer: "",
+          refused: true,
+          reason: "document_required",
+          citations: [],
+        });
+        return;
+      }
+      setRag(null);
+      setRagStreamText("");
+      setRagStreamPhase("retrieving");
       setRagBusy(true);
-      void askRag({
-        query,
-        language: locale,
-        ...(selected ? { documentId: selected.id } : {}),
-      })
-        .then(setRag)
+      void askRag(
+        {
+          query,
+          language: locale,
+          scope: useLibrary ? "library" : "contract",
+          ...(useLibrary || !selected ? {} : { documentId: selected.id }),
+        },
+        {
+          onStatus: (phase) => setRagStreamPhase(phase),
+          onToken: (delta) => {
+            setRagStreamPhase("generating");
+            setRagStreamText((prev) => prev + delta);
+          },
+        },
+      )
+        .then((result) => {
+          setRag(result);
+          if (!result.refused && result.answer) {
+            setRagStreamText(result.answer);
+          }
+        })
         .catch(() => setToast(t.actionFailed))
-        .finally(() => setRagBusy(false));
+        .finally(() => {
+          setRagBusy(false);
+          setRagStreamPhase("idle");
+        });
     },
-    [locale, selected, t.actionFailed],
+    [locale, selected, t.actionFailed, t.askNeedsDocument],
   );
 
   const applyPlaybookToMemo = useCallback(
@@ -267,6 +363,8 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       deciding,
       ragBusy,
       rag,
+      ragStreamText,
+      ragStreamPhase,
       memoDraft,
       draftPulse,
       counselId,
@@ -281,8 +379,11 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       liveMemo,
       liveClauses,
       liveFindings,
+      clauseReviews,
       tokens,
       streaming,
+      upsertClauseReview,
+      quickClauseStatus,
       setCounselId,
       setReason,
       setMemoDraft,
@@ -306,6 +407,8 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       deciding,
       ragBusy,
       rag,
+      ragStreamText,
+      ragStreamPhase,
       memoDraft,
       draftPulse,
       counselId,
@@ -320,8 +423,11 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       liveMemo,
       liveClauses,
       liveFindings,
+      clauseReviews,
       tokens,
       streaming,
+      upsertClauseReview,
+      quickClauseStatus,
       handleSelect,
       handleUpload,
       handleRun,

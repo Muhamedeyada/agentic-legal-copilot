@@ -4,9 +4,10 @@ import { useLocale } from "../../locale";
 import { useReview } from "../../context/ReviewContext";
 import { DocumentCanvas } from "../../components/DocumentCanvas";
 import { AgentStepper } from "../../components/AgentStepper";
+import { ClauseReviewTable } from "../../components/ClauseReviewTable";
 import { DocumentNavigator } from "../../components/DocumentNavigator";
 import { StepPageHeader } from "../../components/StepPageHeader";
-import { accentBtn, btnDisabled, secondaryBtn } from "../../components/ui";
+import { btnDisabled, secondaryBtn } from "../../components/ui";
 
 export function ExtractPage() {
   const { locale } = useLocale();
@@ -31,14 +32,6 @@ export function ExtractPage() {
             <Link to="/review/select" className={secondaryBtn}>
               {t.stepBack}
             </Link>
-            <button
-              type="button"
-              disabled={review.busy}
-              className={accentBtn}
-              onClick={() => void review.handleRun()}
-            >
-              {review.busy ? t.running : t.runReview}
-            </button>
             <Link
               to="/review/risks"
               aria-disabled={!canContinue}
@@ -56,6 +49,19 @@ export function ExtractPage() {
 
       <div className="step-pipeline">
         <AgentStepper t={t} progress={review.progress} lastEvent={review.lastEvent} tokens={review.tokens} />
+      </div>
+
+      <div className="step-clause-board">
+        <ClauseReviewTable
+          t={t}
+          locale={locale}
+          clauses={review.liveClauses}
+          findings={review.liveFindings}
+          reviews={review.clauseReviews}
+          progress={review.progress}
+          onUpsertReview={review.upsertClauseReview}
+          onQuickStatus={review.quickClauseStatus}
+        />
       </div>
 
       <div className="step-page-grid step-page-grid-extract">

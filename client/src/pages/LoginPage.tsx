@@ -35,8 +35,7 @@ export function LoginPage() {
       await auth.login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
-      const base = err instanceof AuthApiError ? err.message : t.authFailed;
-      setError(authDurable === false ? `${base} ${t.authEphemeralWarn}` : base);
+      setError(err instanceof AuthApiError ? err.message : t.authFailed);
     } finally {
       setBusy(false);
     }
@@ -60,6 +59,10 @@ export function LoginPage() {
             {authDurable === false ? (
               <p className="auth-ephemeral" role="status">
                 {t.authEphemeralWarn}
+              </p>
+            ) : authDurable === true ? (
+              <p className="auth-durable" role="status">
+                {t.authDurableHint}
               </p>
             ) : null}
             <form className="auth-form" onSubmit={onSubmit}>
