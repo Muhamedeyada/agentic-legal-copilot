@@ -9,12 +9,13 @@ import { FileContractCatalogAdapter } from "./corpus/file-catalog.adapter.js";
 import { SqliteContractCatalogAdapter } from "./corpus/sqlite-catalog.adapter.js";
 import { SqliteApprovalStoreAdapter } from "./approval/sqlite.adapter.js";
 import { SqliteRunStoreAdapter } from "./runs/sqlite.adapter.js";
-import { openDatabase, type SqliteDatabase } from "./sqlite/database.js";
+import { closeDatabase, openDatabase, type SqliteDatabase } from "./sqlite/database.js";
 import { LocalDeterministicEmbeddingAdapter } from "./embeddings/local-deterministic.adapter.js";
 import { LegalWorkflowOrchestrator } from "../application/orchestrator.js";
 import { CounselApprovalUseCase } from "../application/hitl/counsel-approval.js";
 import { RunEventBus } from "../application/orchestration/event-bus.js";
 import { DirectRagUseCase } from "../application/chat/direct-rag.js";
+import { StreamingAskUseCase } from "../application/chat/streaming-ask.js";
 import { IngestDocumentUseCase } from "../application/ingestion/ingest-document.js";
 import { DocumentTextExtractor } from "./parsing/document-text.adapter.js";
 import type { ContractCatalogPort } from "../domain/ports/contract-catalog.port.js";
@@ -42,10 +43,10 @@ export interface LegalServices {
   readonly events: RunEventBus;
   readonly catalog: ContractCatalogPort;
   readonly rag: DirectRagUseCase;
+  readonly streamingAsk: StreamingAskUseCase;
   readonly ingest: IngestDocumentUseCase;
   readonly auth: AuthServices;
   readonly databasePath: string | undefined;
-  /** False when accounts live only in process memory or /tmp (serverless). */
   readonly authDurable: boolean;
   readonly interruptedRuns: Promise<number>;
   close(): void;
@@ -147,7 +148,6 @@ function createStores(config: AppConfig): Stores {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-    // Local/dev sqlite failures must not silently wipe accounts into RAM.
     if (config.persistence === "sqlite" && !isServerless && config.nodeEnv !== "test") {
       throw new Error(`SQLite persistence required but failed to open: ${message}`);
     }
@@ -180,8 +180,10 @@ export function createLegalServices(config: AppConfig): LegalServices {
   const playbook = new InMemoryPlaybookAdapter();
   const events = new RunEventBus();
   const embeddings = new LocalDeterministicEmbeddingAdapter();
+  const completion = createCompletionAdapter(config);
+  const rag = new DirectRagUseCase(catalog, playbook, embeddings);
   const orchestrator = new LegalWorkflowOrchestrator({
-    completion: createCompletionAdapter(config),
+    completion,
     playbook,
     approval,
     runs,
@@ -202,12 +204,17 @@ export function createLegalServices(config: AppConfig): LegalServices {
     counselGate: new CounselApprovalUseCase(approval, runs, events),
     events,
     catalog,
-    rag: new DirectRagUseCase(catalog, playbook, embeddings),
+    rag,
+    streamingAsk: new StreamingAskUseCase(rag, completion),
     ingest: new IngestDocumentUseCase(new DocumentTextExtractor(), catalog, config.maxUploadChars),
     auth: createAuth(users, config),
     databasePath: path,
     authDurable,
     interruptedRuns,
-    close: () => db?.close(),
+    close: () => {
+      if (db) {
+        closeDatabase(db);
+      }
+    },
   };
 }

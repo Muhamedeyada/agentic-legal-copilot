@@ -6,6 +6,7 @@ import type { CounselApprovalUseCase } from "../../application/hitl/counsel-appr
 import type { RunEventBus } from "../../application/orchestration/event-bus.js";
 import type { ContractCatalogPort } from "../../domain/ports/contract-catalog.port.js";
 import type { DirectRagUseCase } from "../../application/chat/direct-rag.js";
+import type { StreamingAskUseCase } from "../../application/chat/streaming-ask.js";
 import type { IngestDocumentUseCase } from "../../application/ingestion/ingest-document.js";
 import type { AuthServices } from "../../infrastructure/composition.js";
 import { healthRouter } from "./routes/health.js";
@@ -25,6 +26,7 @@ export interface HttpDeps {
   readonly events: RunEventBus;
   readonly catalog: ContractCatalogPort;
   readonly rag: DirectRagUseCase;
+  readonly streamingAsk?: StreamingAskUseCase;
   readonly ingest: IngestDocumentUseCase;
   readonly auth: AuthServices;
   readonly authDurable?: boolean;
@@ -87,7 +89,7 @@ export function createApp(deps: HttpDeps): Express {
   app.use("/events", auth, sseRouter());
   app.use("/reviews", auth, reviewsRouter(deps.orchestrator, deps.counselGate));
   app.use("/api/contracts", auth, contractsRouter(deps.catalog, deps.ingest, { maxUploadBytes: deps.config.maxUploadBytes }));
-  app.use("/api/chat", auth, chatRouter(deps.rag));
+  app.use("/api/chat", auth, chatRouter(deps.rag, deps.streamingAsk));
   app.use(
     "/api/workflow",
     auth,

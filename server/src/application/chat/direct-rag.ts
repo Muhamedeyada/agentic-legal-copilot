@@ -1,6 +1,9 @@
 import { splitClauses } from "../../domain/chunking/split-clauses.js";
 import { tokenOverlap } from "../../domain/retrieval/arabic-normalize.js";
-import type { ContractCatalogPort } from "../../domain/ports/contract-catalog.port.js";
+import type {
+  ContractCatalogPort,
+  ContractRecord,
+} from "../../domain/ports/contract-catalog.port.js";
 import type { PlaybookPort } from "../../domain/ports/playbook.port.js";
 import type { EmbeddingPort } from "../../domain/ports/embedding.port.js";
 import { HybridRanker, MIN_FUSED_SCORE, type HybridCandidate } from "../retrieval/hybrid-rank.js";
@@ -20,16 +23,52 @@ export interface RagAnswer {
   readonly refused: boolean;
   readonly reason?: string;
   readonly citations: readonly RagCitation[];
+  readonly scope?: "contract" | "library";
 }
+
+export type RagScope = "contract" | "library";
 
 export interface DirectRagInput {
   readonly query: string;
   readonly language?: "ar" | "en";
   readonly documentId?: string;
+  readonly scope?: RagScope;
   readonly topK?: number;
 }
 
 const MIN_LEXICAL = 0.08;
+const MAX_LIBRARY_DOCS = 80;
+
+type CandidateRow = HybridCandidate & { citation: Omit<RagCitation, "score"> };
+
+function refuse(reason: string, citations: readonly RagCitation[] = []): RagAnswer {
+  return {
+    answer: "",
+    refused: true,
+    reason,
+    citations,
+  };
+}
+
+function pushContractChunks(doc: ContractRecord, query: string, into: CandidateRow[]): void {
+  for (const [index, part] of splitClauses(doc.text).entries()) {
+    const blob = `${part.heading} ${part.text}`;
+    const chunkId = `${doc.id}:clause:${index + 1}`;
+    into.push({
+      id: chunkId,
+      text: blob,
+      lexicalRelevance: tokenOverlap(query, blob),
+      citation: {
+        chunkId,
+        documentId: doc.id,
+        source: "contract",
+        locator: part.heading || part.title || doc.title,
+        excerpt: part.text.slice(0, 280),
+        language: part.language === "ar" ? "ar" : "en",
+      },
+    });
+  }
+}
 
 export class DirectRagUseCase {
   private readonly ranker: HybridRanker;
@@ -45,20 +84,76 @@ export class DirectRagUseCase {
   async ask(input: DirectRagInput): Promise<RagAnswer> {
     const query = input.query.trim();
     if (query.length === 0) {
-      return {
-        answer: "",
-        refused: true,
-        reason: "not_enough_information",
-        citations: [],
-      };
+      return refuse("not_enough_information");
     }
 
-    const candidates: Array<HybridCandidate & { citation: Omit<RagCitation, "score"> }> = [];
+    const topK = input.topK ?? 6;
+    const scope: RagScope =
+      input.scope === "library" ? "library" : input.documentId?.trim() ? "contract" : "library";
+
+    if (scope === "contract") {
+      const documentId = input.documentId?.trim();
+      if (!documentId) {
+        return refuse("document_required");
+      }
+      return this.askScopedContract(query, documentId, topK);
+    }
+
+    return this.askLibrary(query, input.language, topK);
+  }
+
+  private async askScopedContract(
+    query: string,
+    documentId: string,
+    topK: number,
+  ): Promise<RagAnswer> {
+    const doc = await this.catalog.get(documentId);
+    if (!doc) {
+      return refuse("document_not_found");
+    }
+
+    const candidates: CandidateRow[] = [];
+    pushContractChunks(doc, query, candidates);
+    if (candidates.length === 0) {
+      return refuse("not_enough_information");
+    }
+
+    const ranked = await this.rankAndFilter(query, candidates, topK, (c) => c.documentId === documentId);
+    const best = ranked[0];
+    if (!best || best.score < MIN_FUSED_SCORE) {
+      return { ...refuse("not_enough_information", ranked), scope: "contract" };
+    }
+
+    return {
+      answer: formatAnswer(
+        `Scoped to opened contract ${documentId} only. Retrieved ${ranked.length} supporting chunk(s).`,
+        ranked,
+      ),
+      refused: false,
+      citations: ranked,
+      scope: "contract",
+    };
+  }
+
+  private async askLibrary(
+    query: string,
+    language: "ar" | "en" | undefined,
+    topK: number,
+  ): Promise<RagAnswer> {
+    const candidates: CandidateRow[] = [];
+    const summaries = await this.catalog.list();
+    const limited = summaries.slice(0, MAX_LIBRARY_DOCS);
+
+    for (const summary of limited) {
+      const doc = await this.catalog.get(summary.id);
+      if (doc) {
+        pushContractChunks(doc, query, candidates);
+      }
+    }
+
     const playbook = await this.playbook.list();
     for (const clause of playbook) {
-      if (input.language && clause.language !== input.language) {
-        continue;
-      }
+      if (language && clause.language !== language) continue;
       const blob = `${clause.title} ${clause.text}`;
       candidates.push({
         id: clause.id,
@@ -75,57 +170,61 @@ export class DirectRagUseCase {
       });
     }
 
-    if (input.documentId) {
-      const doc = await this.catalog.get(input.documentId);
-      if (doc) {
-        for (const [index, part] of splitClauses(doc.text).entries()) {
-          const blob = `${part.heading} ${part.text}`;
-          const chunkId = `${doc.id}:clause:${index + 1}`;
-          candidates.push({
-            id: chunkId,
-            text: blob,
-            lexicalRelevance: tokenOverlap(query, blob),
-            citation: {
-              chunkId,
-              documentId: doc.id,
-              source: "contract",
-              locator: part.heading || part.title,
-              excerpt: part.text.slice(0, 280),
-              language: part.language === "ar" ? "ar" : "en",
-            },
-          });
-        }
-      }
+    if (candidates.length === 0) {
+      return { ...refuse("not_enough_information"), scope: "library" };
     }
 
-    const topK = input.topK ?? 6;
+    const allowedIds = new Set(candidates.map((c) => c.id));
+    const ranked = await this.rankAndFilter(query, candidates, topK, (c) => allowedIds.has(c.chunkId));
+    const best = ranked[0];
+    if (!best || best.score < MIN_FUSED_SCORE) {
+      return { ...refuse("not_enough_information", ranked), scope: "library" };
+    }
+
+    const contractHits = new Set(ranked.filter((c) => c.source === "contract").map((c) => c.documentId));
+    return {
+      answer: formatAnswer(
+        `Library search across ${limited.length} contract(s)` +
+          (contractHits.size ? ` · hits in ${contractHits.size} file(s)` : "") +
+          `. Retrieved ${ranked.length} supporting chunk(s).`,
+        ranked,
+      ),
+      refused: false,
+      citations: ranked,
+      scope: "library",
+    };
+  }
+
+  private async rankAndFilter(
+    query: string,
+    candidates: CandidateRow[],
+    topK: number,
+    keep: (citation: RagCitation) => boolean,
+  ): Promise<RagCitation[]> {
     const byId = new Map(candidates.map((c) => [c.id, c.citation]));
     const hits = await this.ranker.rank(candidates, {
       query,
       minLexicalRelevance: MIN_LEXICAL,
       minDenseSimilarity: 0,
     });
-    const ranked: RagCitation[] = hits.slice(0, topK).flatMap((hit) => {
+    return hits.slice(0, topK).flatMap((hit) => {
       const citation = byId.get(hit.id);
-      return citation ? [{ ...citation, score: hit.score }] : [];
+      if (!citation) return [];
+      const scored = { ...citation, score: hit.score };
+      return keep(scored) ? [scored] : [];
     });
-    const best = ranked[0];
-    if (!best || best.score < MIN_FUSED_SCORE) {
-      return {
-        answer: "",
-        refused: true,
-        reason: "not_enough_information",
-        citations: ranked,
-      };
-    }
-
-    const lines = ranked.map(
-      (c, i) => `${i + 1}. [${c.source} · ${c.locator}] ${c.excerpt}`,
-    );
-    return {
-      answer: `Retrieved ${ranked.length} supporting chunk(s) for the query. Use the citations; do not treat this as legal advice.\n\n${lines.join("\n\n")}`,
-      refused: false,
-      citations: ranked,
-    };
   }
+}
+
+function formatAnswer(header: string, ranked: readonly RagCitation[]): string {
+  const lines = ranked.map((c, i) => {
+    const docLabel = c.source === "contract" ? c.documentId : "playbook";
+    return `${i + 1}. [${docLabel} · ${c.locator}] ${c.excerpt}`;
+  });
+  return [
+    header,
+    "Use the citations; do not treat this as legal advice.",
+    "",
+    lines.join("\n\n"),
+  ].join("\n");
 }

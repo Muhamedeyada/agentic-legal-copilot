@@ -42,6 +42,7 @@ const app: Express = createApp({
   events: services.events,
   catalog: services.catalog,
   rag: services.rag,
+  streamingAsk: services.streamingAsk,
   ingest: services.ingest,
   auth: services.auth,
   authDurable: services.authDurable,

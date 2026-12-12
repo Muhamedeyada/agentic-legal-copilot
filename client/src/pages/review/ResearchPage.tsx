@@ -40,6 +40,8 @@ export function ResearchPage() {
               : {})}
             result={review.rag}
             busy={review.ragBusy}
+            streamText={review.ragStreamText}
+            streamPhase={review.ragStreamPhase}
             onAsk={review.handleAsk}
           />
         </section>
@@ -47,9 +49,9 @@ export function ResearchPage() {
           <div className="research-side-stack">
             <CitationsPanel t={t} memoCitations={memoCitations} ragCitations={ragCitations} />
             <p className="research-scope-note">
-              {!review.selected
-                ? t.stepResearchNoDoc
-                : t.stepResearchScoped.replace("{title}", review.selected.title)}
+              {review.selected
+                ? t.stepResearchScoped.replace("{title}", review.selected.title)
+                : t.stepResearchNoDoc}
             </p>
           </div>
         </aside>

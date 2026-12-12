@@ -100,12 +100,41 @@ const ARABIC_CONTRACT: ContractRecord = {
   ].join("\n"),
 };
 
+const ENGLISH_CONTRACT_A: ContractRecord = {
+  id: "D1T1-EN-ISO-A",
+  title: "NDA A",
+  language: "en",
+  source: "upload",
+  text: [
+    "## 1. Confidentiality",
+    "The Receiving Party shall keep the UniqueAlphaSecret code confidential for five years.",
+    "## 2. Notice",
+    "Either party may terminate with forty-five days written notice.",
+  ].join("\n"),
+};
+
+const ENGLISH_CONTRACT_B: ContractRecord = {
+  id: "D1T1-EN-ISO-B",
+  title: "NDA B",
+  language: "en",
+  source: "upload",
+  text: [
+    "## 1. Fees",
+    "The UniqueBetaFee schedule sets annual fees at one million dollars.",
+    "## 2. Liability",
+    "Liability is uncapped for wilful misconduct only.",
+  ].join("\n"),
+};
+
 const catalog: ContractCatalogPort = {
   async list() {
-    return [];
+    return [ARABIC_CONTRACT, ENGLISH_CONTRACT_A, ENGLISH_CONTRACT_B];
   },
   async get(id) {
-    return id === ARABIC_CONTRACT.id ? ARABIC_CONTRACT : undefined;
+    if (id === ARABIC_CONTRACT.id) return ARABIC_CONTRACT;
+    if (id === ENGLISH_CONTRACT_A.id) return ENGLISH_CONTRACT_A;
+    if (id === ENGLISH_CONTRACT_B.id) return ENGLISH_CONTRACT_B;
+    return undefined;
   },
   async saveUpload() {
     throw new Error("unused");
@@ -115,22 +144,78 @@ const catalog: ContractCatalogPort = {
 describe("DirectRagUseCase (hybrid)", () => {
   const rag = new DirectRagUseCase(catalog, new InMemoryPlaybookAdapter(), embeddings);
 
-  it("answers with fused 0..1 scores", async () => {
-    const result = await rag.ask({ query: "liability cap twelve months fees", language: "en" });
+  it("answers playbook/library queries with fused 0..1 scores", async () => {
+    const result = await rag.ask({
+      query: "liability cap twelve months fees",
+      language: "en",
+      scope: "library",
+    });
     expect(result.refused).toBe(false);
-    expect(result.citations[0]?.chunkId).toBe("playbook:en:liability");
+    expect(result.scope).toBe("library");
     expect(result.citations[0]?.score).toBeGreaterThanOrEqual(MIN_FUSED_SCORE);
     expect(result.citations[0]?.score).toBeLessThanOrEqual(1);
   });
 
   it("finds the clause inside an Arabic contract", async () => {
-    const result = await rag.ask({ query: "القانون الحاكم", documentId: ARABIC_CONTRACT.id });
+    const result = await rag.ask({
+      query: "القانون الحاكم",
+      documentId: ARABIC_CONTRACT.id,
+      scope: "contract",
+    });
     expect(result.refused).toBe(false);
     expect(result.citations[0]?.chunkId).toBe(`${ARABIC_CONTRACT.id}:clause:2`);
+    expect(result.citations.every((c) => c.documentId === ARABIC_CONTRACT.id)).toBe(true);
+  });
+
+  it("never cites another contract when scoped to the opened file", async () => {
+    const result = await rag.ask({
+      query: "UniqueBetaFee one million dollars",
+      documentId: ENGLISH_CONTRACT_A.id,
+      scope: "contract",
+    });
+    expect(result.refused).toBe(true);
+    expect(result.reason).toBe("not_enough_information");
+    expect(result.citations.every((c) => c.documentId === ENGLISH_CONTRACT_A.id)).toBe(true);
+  });
+
+  it("finds another contract when library scope is allowed", async () => {
+    const result = await rag.ask({
+      query: "UniqueBetaFee one million dollars",
+      scope: "library",
+    });
+    expect(result.refused).toBe(false);
+    expect(result.scope).toBe("library");
+    expect(result.citations.some((c) => c.documentId === ENGLISH_CONTRACT_B.id)).toBe(true);
+  });
+
+  it("answers only from the scoped contract", async () => {
+    const result = await rag.ask({
+      query: "UniqueAlphaSecret confidential five years",
+      documentId: ENGLISH_CONTRACT_A.id,
+      scope: "contract",
+    });
+    expect(result.refused).toBe(false);
+    expect(result.citations.length).toBeGreaterThan(0);
+    expect(result.citations.every((c) => c.documentId === ENGLISH_CONTRACT_A.id)).toBe(true);
+    expect(result.citations.every((c) => c.source === "contract")).toBe(true);
+    expect(result.answer).toContain(ENGLISH_CONTRACT_A.id);
+  });
+
+  it("refuses unknown document ids", async () => {
+    const result = await rag.ask({
+      query: "liability",
+      documentId: "missing-doc",
+      scope: "contract",
+    });
+    expect(result.refused).toBe(true);
+    expect(result.reason).toBe("document_not_found");
   });
 
   it("refuses out-of-corpus questions", async () => {
-    const result = await rag.ask({ query: "pediatric amoxicillin dosage for otitis media" });
+    const result = await rag.ask({
+      query: "pediatric amoxicillin dosage for otitis media",
+      scope: "library",
+    });
     expect(result.refused).toBe(true);
     expect(result.reason).toBe("not_enough_information");
   });
