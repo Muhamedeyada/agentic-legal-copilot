@@ -66,6 +66,7 @@ export function SelectPage() {
             </div>
           ) : (
             <div className="step-empty">
+              <p className="step-empty-kicker">{t.explorer}</p>
               <p className="step-empty-title">{t.stepSelectEmptyTitle}</p>
               <p className="step-empty-body">{t.stepSelectEmptyBody}</p>
             </div>

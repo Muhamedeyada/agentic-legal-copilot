@@ -73,6 +73,8 @@ export function AskBotFab() {
                 : {})}
               result={review.rag}
               busy={review.ragBusy}
+              streamText={review.ragStreamText}
+              streamPhase={review.ragStreamPhase}
               onAsk={review.handleAsk}
             />
           </div>
