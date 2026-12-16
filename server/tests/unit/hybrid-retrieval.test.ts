@@ -89,7 +89,7 @@ describe("HybridRanker", () => {
 
 const ARABIC_CONTRACT: ContractRecord = {
   id: "D1T1-AR-TEST",
-  title: "اتفاق",
+  title: "اتفاقية عدم إفشاء أسرار متبادلة",
   language: "ar",
   source: "upload",
   text: [
@@ -97,6 +97,8 @@ const ARABIC_CONTRACT: ContractRecord = {
     "تُحد مسؤولية مقدم الخدمة بما يعادل أتعاب اثني عشر شهراً.",
     "## 2. القانون الحاكم",
     "يخضع هذا الاتفاق لقوانين إنجلترا وويلز.",
+    "## 3. مدة العقد والإنهاء والإخطار",
+    "المدة الأولية اثنا عشر (12) شهراً من تاريخ النفاذ وتتجدد لمدد مماثلة ما لم يُخطر أحد الطرفين بعدم التجديد قبل انتهائها بـ 30 يوماً على الأقل. ويجوز لأي طرف الإنهاء للإخلال الجوهري إذا بقي الإخلال قائماً بعد ثلاثين (30) يوماً من الإخطار الكتابي أو فوراً إن تعذر التصحيح عقلاً. كما يجوز الإنهاء إذا أعسر الطرف الآخر أو دخل في إجراءات تصفية أو توقف عن أعماله المعتادة. وتكون الإخطارات كتابية وتُعد منتجة في يوم العمل التالي في القاهرة.",
   ].join("\n"),
 };
 
@@ -165,6 +167,26 @@ describe("DirectRagUseCase (hybrid)", () => {
     expect(result.refused).toBe(false);
     expect(result.citations[0]?.chunkId).toBe(`${ARABIC_CONTRACT.id}:clause:2`);
     expect(result.citations.every((c) => c.documentId === ARABIC_CONTRACT.id)).toBe(true);
+  });
+
+  it("answers natural Arabic questions on long clauses", async () => {
+    const result = await rag.ask({
+      query: "ما هي شروط الإنهاء أو الإخطار؟",
+      documentId: ARABIC_CONTRACT.id,
+      scope: "contract",
+    });
+    expect(result.refused).toBe(false);
+    expect(result.citations[0]?.chunkId).toBe(`${ARABIC_CONTRACT.id}:clause:3`);
+  });
+
+  it("answers English questions on an Arabic contract via bilingual expansion", async () => {
+    const result = await rag.ask({
+      query: "What is the notice period for termination?",
+      documentId: ARABIC_CONTRACT.id,
+      scope: "contract",
+    });
+    expect(result.refused).toBe(false);
+    expect(result.citations[0]?.chunkId).toBe(`${ARABIC_CONTRACT.id}:clause:3`);
   });
 
   it("never cites another contract when scoped to the opened file", async () => {

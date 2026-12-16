@@ -1,5 +1,6 @@
 import { splitClauses } from "../../domain/chunking/split-clauses.js";
-import { tokenOverlap } from "../../domain/retrieval/arabic-normalize.js";
+import { queryCoverage } from "../../domain/retrieval/arabic-normalize.js";
+import { expandBilingualQuery } from "../../domain/retrieval/bilingual-expand.js";
 import type {
   ContractCatalogPort,
   ContractRecord,
@@ -36,7 +37,7 @@ export interface DirectRagInput {
   readonly topK?: number;
 }
 
-const MIN_LEXICAL = 0.08;
+const MIN_LEXICAL = 0.22;
 const MAX_LIBRARY_DOCS = 80;
 
 type CandidateRow = HybridCandidate & { citation: Omit<RagCitation, "score"> };
@@ -50,20 +51,27 @@ function refuse(reason: string, citations: readonly RagCitation[] = []): RagAnsw
   };
 }
 
-function pushContractChunks(doc: ContractRecord, query: string, into: CandidateRow[]): void {
+function lexicalScore(query: string, expanded: string, heading: string, blob: string): number {
+  const body = Math.max(queryCoverage(query, blob), queryCoverage(expanded, blob));
+  const titleBoost = 0.3 * Math.max(queryCoverage(query, heading), queryCoverage(expanded, heading));
+  return body + titleBoost;
+}
+
+function pushContractChunks(doc: ContractRecord, query: string, expanded: string, into: CandidateRow[]): void {
   for (const [index, part] of splitClauses(doc.text).entries()) {
-    const blob = `${part.heading} ${part.text}`;
+    const heading = part.heading || part.title || doc.title;
+    const blob = `${heading} ${part.text}`;
     const chunkId = `${doc.id}:clause:${index + 1}`;
     into.push({
       id: chunkId,
       text: blob,
-      lexicalRelevance: tokenOverlap(query, blob),
+      lexicalRelevance: lexicalScore(query, expanded, heading, blob),
       citation: {
         chunkId,
         documentId: doc.id,
         source: "contract",
-        locator: part.heading || part.title || doc.title,
-        excerpt: part.text.slice(0, 280),
+        locator: heading,
+        excerpt: part.text.slice(0, 560),
         language: part.language === "ar" ? "ar" : "en",
       },
     });
@@ -112,13 +120,14 @@ export class DirectRagUseCase {
       return refuse("document_not_found");
     }
 
+    const expanded = expandBilingualQuery(query);
     const candidates: CandidateRow[] = [];
-    pushContractChunks(doc, query, candidates);
+    pushContractChunks(doc, query, expanded, candidates);
     if (candidates.length === 0) {
       return refuse("not_enough_information");
     }
 
-    const ranked = await this.rankAndFilter(query, candidates, topK, (c) => c.documentId === documentId);
+    const ranked = await this.rankAndFilter(expanded, candidates, topK, (c) => c.documentId === documentId);
     const best = ranked[0];
     if (!best || best.score < MIN_FUSED_SCORE) {
       return { ...refuse("not_enough_information", ranked), scope: "contract" };
@@ -140,6 +149,7 @@ export class DirectRagUseCase {
     language: "ar" | "en" | undefined,
     topK: number,
   ): Promise<RagAnswer> {
+    const expanded = expandBilingualQuery(query);
     const candidates: CandidateRow[] = [];
     const summaries = await this.catalog.list();
     const limited = summaries.slice(0, MAX_LIBRARY_DOCS);
@@ -147,7 +157,7 @@ export class DirectRagUseCase {
     for (const summary of limited) {
       const doc = await this.catalog.get(summary.id);
       if (doc) {
-        pushContractChunks(doc, query, candidates);
+        pushContractChunks(doc, query, expanded, candidates);
       }
     }
 
@@ -158,13 +168,13 @@ export class DirectRagUseCase {
       candidates.push({
         id: clause.id,
         text: blob,
-        lexicalRelevance: tokenOverlap(query, blob),
+        lexicalRelevance: lexicalScore(query, expanded, clause.title, blob),
         citation: {
           chunkId: clause.id,
           documentId: clause.id,
           source: "playbook",
           locator: clause.title,
-          excerpt: clause.text.slice(0, 280),
+          excerpt: clause.text.slice(0, 560),
           language: clause.language,
         },
       });
@@ -175,7 +185,7 @@ export class DirectRagUseCase {
     }
 
     const allowedIds = new Set(candidates.map((c) => c.id));
-    const ranked = await this.rankAndFilter(query, candidates, topK, (c) => allowedIds.has(c.chunkId));
+    const ranked = await this.rankAndFilter(expanded, candidates, topK, (c) => allowedIds.has(c.chunkId));
     const best = ranked[0];
     if (!best || best.score < MIN_FUSED_SCORE) {
       return { ...refuse("not_enough_information", ranked), scope: "library" };
