@@ -8,6 +8,9 @@ import {
 export interface HealthDeps {
   readonly config: AppConfig;
   readonly authDurable: boolean;
+  readonly authProvider?: "supabase" | "local";
+  readonly counselInviteEnabled?: boolean;
+  readonly roleManagementEnabled?: boolean;
   readonly databasePath?: string;
 }
 
@@ -65,6 +68,9 @@ export function healthRouter(deps: HealthDeps): Router {
       llmBaseHost: llmAdapter === "mock" ? "" : llmBaseHost(llmBaseUrl),
       allowMockLlm: deps.config.allowMockLlm,
       authDurable: deps.authDurable,
+      authProvider: deps.authProvider ?? "local",
+      counselInviteEnabled: deps.counselInviteEnabled ?? false,
+      roleManagementEnabled: deps.roleManagementEnabled ?? false,
       persistence: deps.databasePath ? "sqlite" : "memory",
     });
   });

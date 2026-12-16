@@ -1,5 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  AuthApiError,
+  listManagedUsers,
+  updateManagedUserRole,
+  type AuthUser,
+  type UserRole,
+} from "../api/auth";
 import { copy } from "../copy";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -20,11 +27,92 @@ export function SettingsPage() {
   const [reviewLang, setReviewLang] = useState<ReviewLanguagePref>(() => getReviewLanguagePref());
   const [saved, setSaved] = useState(false);
 
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+
+  const [teamUsers, setTeamUsers] = useState<AuthUser[]>([]);
+  const [teamBusyId, setTeamBusyId] = useState<string | null>(null);
+  const [teamError, setTeamError] = useState<string | null>(null);
+  const [teamStatus, setTeamStatus] = useState<string | null>(null);
+
+  const canManageRoles = Boolean(auth.permissions.manageRoles);
+
+  useEffect(() => {
+    if (!canManageRoles || !auth.token) {
+      return;
+    }
+    let cancelled = false;
+    void listManagedUsers(auth.token)
+      .then((users) => {
+        if (!cancelled) {
+          setTeamUsers(users);
+          setTeamError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setTeamError(err instanceof AuthApiError ? err.message : "Failed to load team accounts.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageRoles, auth.token]);
+
   function saveReviewLang(next: ReviewLanguagePref) {
     setReviewLang(next);
     setReviewLanguagePref(next);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1600);
+  }
+
+  async function onUnlockCounsel(e: FormEvent) {
+    e.preventDefault();
+    if (!inviteCode.trim()) {
+      return;
+    }
+    setInviteBusy(true);
+    setInviteError(null);
+    setInviteSuccess(null);
+    try {
+      await auth.redeemCounselCode(inviteCode.trim());
+      setInviteCode("");
+      setInviteSuccess(t.settingsUnlockSuccess);
+    } catch (err) {
+      setInviteError(err instanceof AuthApiError ? err.message : t.authFailed);
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function onChangeUserRole(userId: string, nextRole: UserRole) {
+    if (!auth.token) {
+      return;
+    }
+    setTeamBusyId(userId);
+    setTeamError(null);
+    setTeamStatus(null);
+    try {
+      const updated = await updateManagedUserRole(auth.token, userId, nextRole);
+      setTeamUsers((prev) => prev.map((u) => (u.id === userId ? updated.user : u)));
+      if (userId === auth.user?.id) {
+        await auth.refreshProfile();
+      }
+      setTeamStatus(t.settingsTeamUpdated);
+      window.setTimeout(() => setTeamStatus(null), 1800);
+    } catch (err) {
+      setTeamError(err instanceof AuthApiError ? err.message : "Failed to update role.");
+    } finally {
+      setTeamBusyId(null);
+    }
+  }
+
+  function labelForRole(role: UserRole | undefined) {
+    if (role === "admin") return t.authRoleAdmin;
+    if (role === "counsel") return t.authRoleCounsel;
+    return t.authRoleAnalyst;
   }
 
   return (
@@ -47,9 +135,7 @@ export function SettingsPage() {
             <div className="settings-identity-copy">
               <p className="settings-identity-name">{auth.user?.displayName}</p>
               <p className="settings-identity-email">{auth.user?.email}</p>
-              <p className="settings-identity-role">
-                {auth.user?.role === "counsel" ? t.authRoleCounsel : t.authRoleAnalyst}
-              </p>
+              <p className="settings-identity-role">{labelForRole(auth.user?.role)}</p>
             </div>
           </div>
           <p className="settings-note">{t.settingsAccountNote}</p>
@@ -68,7 +154,88 @@ export function SettingsPage() {
               </li>
             </ul>
           </div>
+
+          {auth.user?.role === "analyst" ? (
+            <form className="auth-form mt-4" onSubmit={onUnlockCounsel}>
+              <p className="settings-label">{t.settingsUnlockTitle}</p>
+              <p className="settings-hint">{t.settingsUnlockHint}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  className="auth-input flex-1 min-w-[200px]"
+                  type="password"
+                  autoComplete="off"
+                  placeholder={t.settingsUnlockPlaceholder}
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className={accentBtn}
+                  disabled={inviteBusy || inviteCode.trim().length === 0}
+                >
+                  {inviteBusy ? t.authBusy : t.settingsUnlockSubmit}
+                </button>
+              </div>
+              {inviteError ? (
+                <p className="auth-error" role="alert">
+                  {inviteError}
+                </p>
+              ) : null}
+              {inviteSuccess ? (
+                <p className="settings-saved" role="status">
+                  {inviteSuccess}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
         </section>
+
+        {canManageRoles ? (
+          <section className="settings-panel" aria-labelledby="settings-team">
+            <h2 id="settings-team" className="settings-section-title">
+              {t.settingsTeamTitle}
+            </h2>
+            <p className="settings-hint settings-hint-block">{t.settingsTeamHint}</p>
+            {teamError ? (
+              <p className="auth-error" role="alert">
+                {teamError}
+              </p>
+            ) : null}
+            {teamStatus ? (
+              <p className="settings-saved" role="status">
+                {teamStatus}
+              </p>
+            ) : null}
+            {teamUsers.length === 0 ? (
+              <p className="settings-note">{t.settingsTeamEmpty}</p>
+            ) : (
+              <div className="space-y-3">
+                {teamUsers.map((member) => (
+                  <div key={member.id} className="settings-row">
+                    <div>
+                      <p className="settings-label">{member.displayName}</p>
+                      <p className="settings-hint">{member.email}</p>
+                    </div>
+                    <div className="settings-choice" role="group" aria-label={member.email}>
+                      {(["analyst", "counsel", "admin"] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          disabled={teamBusyId === member.id}
+                          className={`settings-chip ${member.role === r ? "is-active" : ""}`}
+                          aria-pressed={member.role === r}
+                          onClick={() => void onChangeUserRole(member.id, r)}
+                        >
+                          {labelForRole(r)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <section className="settings-panel" aria-labelledby="settings-appearance">
           <h2 id="settings-appearance" className="settings-section-title">

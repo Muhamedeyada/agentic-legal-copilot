@@ -8,28 +8,38 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AuthApiError,
   fetchCurrentUser,
   loginAccount,
+  redeemCounselInvite,
   registerAccount,
   type AuthPermissions,
   type AuthUser,
-  type UserRole,
 } from "../api/auth";
 import { getAccessToken, setAccessToken } from "../api/client";
 import { permissionsFor } from "../lib/roles";
+import { isSupabaseAuthEnabled, supabase } from "../lib/supabase";
+
+export interface RegisterResult {
+  readonly needsEmailConfirmation: boolean;
+  readonly inviteError?: string;
+}
 
 interface AuthContextValue {
   readonly user: AuthUser | null;
   readonly token: string | null;
   readonly permissions: AuthPermissions;
   readonly ready: boolean;
+  readonly authProvider: "supabase" | "local";
   readonly login: (email: string, password: string) => Promise<void>;
   readonly register: (input: {
     email: string;
     password: string;
     displayName: string;
-    role: UserRole;
-  }) => Promise<void>;
+    counselInviteCode?: string;
+  }) => Promise<RegisterResult>;
+  readonly redeemCounselCode: (code: string) => Promise<void>;
+  readonly refreshProfile: () => Promise<void>;
   readonly logout: () => void;
 }
 
@@ -41,37 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<AuthPermissions>(() => permissionsFor(null));
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    const existing = getAccessToken();
-    if (!existing) {
-      setReady(true);
-      return;
-    }
-    void fetchCurrentUser(existing)
-      .then((current) => {
-        if (!cancelled) {
-          setUser(current.user);
-          setPermissions(current.permissions ?? permissionsFor(current.user.role));
-          setToken(existing);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAccessToken(null);
-          setUser(null);
-          setPermissions(permissionsFor(null));
-          setToken(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setReady(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  const clearSession = useCallback(() => {
+    setAccessToken(null);
+    setToken(null);
+    setUser(null);
+    setPermissions(permissionsFor(null));
   }, []);
 
   const applySession = useCallback(
@@ -84,12 +68,118 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const syncFromToken = useCallback(
+    async (accessToken: string) => {
+      const current = await fetchCurrentUser(accessToken);
+      applySession(accessToken, current.user, current.permissions);
+    },
+    [applySession],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (supabase) {
+      const sb = supabase;
+      void sb.auth
+        .getSession()
+        .then(async ({ data }) => {
+          const accessToken = data.session?.access_token;
+          if (!accessToken) {
+            if (!cancelled) {
+              clearSession();
+            }
+            return;
+          }
+          try {
+            const current = await fetchCurrentUser(accessToken);
+            if (!cancelled) {
+              applySession(accessToken, current.user, current.permissions);
+            }
+          } catch {
+            if (!cancelled) {
+              clearSession();
+            }
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setReady(true);
+          }
+        });
+
+      const {
+        data: { subscription },
+      } = sb.auth.onAuthStateChange((_event, session) => {
+        const nextToken = session?.access_token ?? null;
+        if (!nextToken) {
+          clearSession();
+          return;
+        }
+        setAccessToken(nextToken);
+        setToken(nextToken);
+        void fetchCurrentUser(nextToken)
+          .then((current) => {
+            if (!cancelled) {
+              applySession(nextToken, current.user, current.permissions);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              clearSession();
+            }
+          });
+      });
+
+      return () => {
+        cancelled = true;
+        subscription.unsubscribe();
+      };
+    }
+
+    const existing = getAccessToken();
+    if (!existing) {
+      setReady(true);
+      return;
+    }
+    void fetchCurrentUser(existing)
+      .then((current) => {
+        if (!cancelled) {
+          applySession(existing, current.user, current.permissions);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearSession();
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applySession, clearSession]);
+
   const login = useCallback(
     async (email: string, password: string) => {
+      if (supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error || !data.session?.access_token) {
+          throw new AuthApiError(401, "INVALID_CREDENTIALS", error?.message ?? "Invalid email or password.");
+        }
+        await syncFromToken(data.session.access_token);
+        return;
+      }
       const session = await loginAccount({ email, password });
       applySession(session.token, session.user, session.permissions);
     },
-    [applySession],
+    [applySession, syncFromToken],
   );
 
   const register = useCallback(
@@ -97,24 +187,90 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string;
       password: string;
       displayName: string;
-      role: UserRole;
-    }) => {
+      counselInviteCode?: string;
+    }): Promise<RegisterResult> => {
+      if (supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email: input.email.trim(),
+          password: input.password,
+          options: {
+            data: {
+              display_name: input.displayName.trim(),
+            },
+          },
+        });
+        if (error) {
+          throw new AuthApiError(400, "SIGNUP_FAILED", error.message);
+        }
+        const accessToken = data.session?.access_token;
+        if (!accessToken) {
+          return { needsEmailConfirmation: true };
+        }
+        let inviteError: string | undefined;
+        const code = input.counselInviteCode?.trim() ?? "";
+        if (code.length > 0) {
+          try {
+            const promoted = await redeemCounselInvite(accessToken, code);
+            applySession(promoted.token ?? accessToken, promoted.user, promoted.permissions);
+            return { needsEmailConfirmation: false };
+          } catch (err) {
+            inviteError = err instanceof AuthApiError ? err.message : "Could not apply invite code.";
+          }
+        }
+        await syncFromToken(accessToken);
+        return {
+          needsEmailConfirmation: false,
+          ...(inviteError ? { inviteError } : {}),
+        };
+      }
       const session = await registerAccount(input);
       applySession(session.token, session.user, session.permissions);
+      return { needsEmailConfirmation: false };
     },
-    [applySession],
+    [applySession, syncFromToken],
   );
 
+  const redeemCounselCode = useCallback(
+    async (code: string) => {
+      const currentToken = token ?? getAccessToken();
+      if (!currentToken) {
+        throw new AuthApiError(401, "UNAUTHENTICATED", "Sign in first.");
+      }
+      const result = await redeemCounselInvite(currentToken, code);
+      applySession(result.token ?? currentToken, result.user, result.permissions);
+    },
+    [applySession, token],
+  );
+
+  const refreshProfile = useCallback(async () => {
+    const currentToken = token ?? getAccessToken();
+    if (!currentToken) {
+      return;
+    }
+    await syncFromToken(currentToken);
+  }, [syncFromToken, token]);
+
   const logout = useCallback(() => {
-    setAccessToken(null);
-    setToken(null);
-    setUser(null);
-    setPermissions(permissionsFor(null));
-  }, []);
+    if (supabase) {
+      void supabase.auth.signOut();
+    }
+    clearSession();
+  }, [clearSession]);
 
   const value = useMemo(
-    () => ({ user, token, permissions, ready, login, register, logout }),
-    [user, token, permissions, ready, login, register, logout],
+    () => ({
+      user,
+      token,
+      permissions,
+      ready,
+      authProvider: (isSupabaseAuthEnabled ? "supabase" : "local") as "supabase" | "local",
+      login,
+      register,
+      redeemCounselCode,
+      refreshProfile,
+      logout,
+    }),
+    [user, token, permissions, ready, login, register, redeemCounselCode, refreshProfile, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

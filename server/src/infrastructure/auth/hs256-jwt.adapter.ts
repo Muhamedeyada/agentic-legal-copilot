@@ -96,5 +96,5 @@ export class Hs256JwtAdapter implements AuthTokenPort {
 }
 
 function isRole(value: unknown): value is UserRole {
-  return value === "analyst" || value === "counsel";
+  return value === "analyst" || value === "counsel" || value === "admin";
 }
