@@ -6,6 +6,14 @@ import { useAuth } from "../context/AuthContext";
 import { useAuthHealth } from "../hooks/useAuthDurable";
 import { useLocale } from "../locale";
 import { AppChrome } from "../components/AppChrome";
+import { BrandMark } from "../components/BrandMark";
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  ScaleIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+} from "../components/Icons";
 import { PasswordField } from "../components/PasswordField";
 import { accentBtn } from "../components/ui";
 
@@ -67,19 +75,46 @@ export function SignupPage() {
         <aside className="auth-visual" aria-hidden="true">
           <img src="/counsel-desk.jpg" alt="" className="auth-visual-media" />
           <div className="auth-visual-veil" />
-          <p className="auth-visual-caption">{t.landTagline}</p>
+          <div className="auth-visual-overlay">
+            <div className="auth-visual-brand">
+              <BrandMark size={40} />
+              <span>{t.product}</span>
+            </div>
+            <p className="auth-visual-caption">{t.landTagline}</p>
+            <ul className="auth-visual-points">
+              <li>
+                <CheckIcon size={15} />
+                <span>{t.landPanel1}</span>
+              </li>
+              <li>
+                <CheckIcon size={15} />
+                <span>{t.landPanel3}</span>
+              </li>
+              <li>
+                <CheckIcon size={15} />
+                <span>{t.landPanel4}</span>
+              </li>
+            </ul>
+          </div>
         </aside>
+
         <section className="auth-main">
-          <div className="auth-card">
+          <div className="auth-card auth-card-wide">
             <header className="auth-brand">
+              <span className="auth-badge">
+                <ShieldCheckIcon size={16} />
+                <span>{t.counselDesk}</span>
+              </span>
               <h1 className="auth-title">{t.authSignupTitle}</h1>
               <p className="auth-lede">{t.authSignupLede}</p>
             </header>
+
             {authHealth?.authDurable === false ? (
               <p className="auth-ephemeral" role="status">
                 {t.authEphemeralWarn}
               </p>
             ) : null}
+
             <form className="auth-form" onSubmit={onSubmit}>
               <label className="auth-field">
                 <span>{t.authDisplayName}</span>
@@ -94,6 +129,7 @@ export function SignupPage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
               </label>
+
               <label className="auth-field">
                 <span>{t.authEmail}</span>
                 <input
@@ -105,6 +141,7 @@ export function SignupPage() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </label>
+
               <PasswordField
                 label={t.authPassword}
                 value={password}
@@ -113,34 +150,55 @@ export function SignupPage() {
                 showLabel={t.authShowPassword}
                 hideLabel={t.authHidePassword}
               />
+
               <fieldset className="auth-role">
                 <legend>{t.authRole}</legend>
                 <div className="auth-role-grid">
                   <label className={`auth-role-option ${role === "analyst" ? "is-active" : ""}`}>
                     <input
+                      className="sr-only"
                       type="radio"
                       name="role"
                       value="analyst"
                       checked={role === "analyst"}
                       onChange={() => setRole("analyst")}
                     />
+                    <span className="auth-role-top">
+                      <span className="auth-role-icon" aria-hidden="true">
+                        <SearchIcon size={17} />
+                      </span>
+                      <span className="auth-role-check" aria-hidden="true">
+                        {role === "analyst" ? <CheckIcon size={13} /> : null}
+                      </span>
+                    </span>
                     <span className="auth-role-name">{t.authRoleAnalyst}</span>
                     <span className="auth-role-caps">{t.authRoleAnalystCaps}</span>
                   </label>
+
                   <label className={`auth-role-option ${role === "counsel" ? "is-active" : ""}`}>
                     <input
+                      className="sr-only"
                       type="radio"
                       name="role"
                       value="counsel"
                       checked={role === "counsel"}
                       onChange={() => setRole("counsel")}
                     />
+                    <span className="auth-role-top">
+                      <span className="auth-role-icon" aria-hidden="true">
+                        <ScaleIcon size={17} />
+                      </span>
+                      <span className="auth-role-check" aria-hidden="true">
+                        {role === "counsel" ? <CheckIcon size={13} /> : null}
+                      </span>
+                    </span>
                     <span className="auth-role-name">{t.authRoleCounsel}</span>
                     <span className="auth-role-caps">{t.authRoleCounselCaps}</span>
                   </label>
                 </div>
                 <p className="auth-role-hint">{t.authRoleHint}</p>
               </fieldset>
+
               {requiresInviteCode ? (
                 <label className="auth-field">
                   <span>{t.authInviteLabel}</span>
@@ -155,20 +213,25 @@ export function SignupPage() {
                   />
                 </label>
               ) : null}
+
               {notice ? (
                 <p className="auth-durable" role="status">
                   {notice}
                 </p>
               ) : null}
+
               {error ? (
                 <p className="auth-error" role="alert">
-                  {error}
+                  <AlertCircleIcon size={16} />
+                  <span>{error}</span>
                 </p>
               ) : null}
+
               <button type="submit" className={`${accentBtn} auth-submit`} disabled={busy}>
                 {busy ? t.authBusy : t.authSubmitSignup}
               </button>
             </form>
+
             <p className="auth-switch">
               <span>{t.authHaveAccount}</span>
               <Link to="/login" state={{ from }} className="auth-switch-link">

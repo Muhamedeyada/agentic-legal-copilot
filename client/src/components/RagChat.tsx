@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import type { RagAnswer } from "../api/types";
 import type { copy, UiLocale } from "../copy";
 import { CitationBadge } from "./CitationBadge";
+import {
+  FileTextIcon,
+  LayersIcon,
+  LockIcon,
+  SearchIcon,
+  SendIcon,
+  SparklesIcon,
+} from "./Icons";
 import { Skeleton } from "./Skeleton";
 import { accentBtn, fieldClass } from "./ui";
 
@@ -62,20 +70,20 @@ export function RagChat({
       <header className="ask-desk-head">
         <div>
           <p className="ask-desk-kicker">
-            <i className="fa fa-comments" aria-hidden="true" />
-            {t.rag}
+            <SparklesIcon size={14} />
+            <span>{t.rag}</span>
           </p>
           <h2 className="ask-desk-title">{t.stepResearchTitle}</h2>
           <p className="ask-desk-hint">{t.ragHint}</p>
         </div>
         {documentTitle ? (
           <p className="ask-desk-scope" title={documentId}>
-            <i className="fa fa-file-text-o" aria-hidden="true" />
+            <FileTextIcon size={14} />
             <span dir="auto">{documentTitle}</span>
           </p>
         ) : documentId ? (
           <p className="ask-desk-scope">
-            <i className="fa fa-file-text-o" aria-hidden="true" />
+            <FileTextIcon size={14} />
             <span>{documentId}</span>
           </p>
         ) : (
@@ -87,20 +95,22 @@ export function RagChat({
         <button
           type="button"
           className={`ask-scope-btn ${effectiveScope === "contract" ? "is-active" : ""}`}
+          aria-pressed={effectiveScope === "contract"}
           disabled={!hasOpenContract || busy}
           onClick={() => setScope("contract")}
         >
-          <i className="fa fa-lock" aria-hidden="true" />
-          {t.askScopeContract}
+          <LockIcon size={13} />
+          <span>{t.askScopeContract}</span>
         </button>
         <button
           type="button"
           className={`ask-scope-btn ${effectiveScope === "library" ? "is-active" : ""}`}
+          aria-pressed={effectiveScope === "library"}
           disabled={busy}
           onClick={() => setScope("library")}
         >
-          <i className="fa fa-files-o" aria-hidden="true" />
-          {t.askScopeLibrary}
+          <LayersIcon size={13} />
+          <span>{t.askScopeLibrary}</span>
         </button>
       </div>
       <p className="ask-scope-note">
@@ -137,8 +147,8 @@ export function RagChat({
           />
         </label>
         <button type="submit" disabled={!canAsk} className={`${accentBtn} ask-desk-submit`}>
-          <i className="fa fa-paper-plane" aria-hidden="true" />
-          {busy ? t.authBusy : t.ask}
+          <SendIcon size={15} className="rtl-flip" />
+          <span>{busy ? t.authBusy : t.ask}</span>
         </button>
       </form>
 
@@ -204,7 +214,7 @@ export function RagChat({
         ) : null}
         {!result && !busy ? (
           <div className="ask-desk-empty">
-            <i className="fa fa-lightbulb-o" aria-hidden="true" />
+            <SearchIcon size={20} />
             <p>{t.askEmptyHint}</p>
           </div>
         ) : null}

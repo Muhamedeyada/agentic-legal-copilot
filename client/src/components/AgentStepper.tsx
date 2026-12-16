@@ -1,13 +1,14 @@
 import type { LiveProgress } from "../hooks/useWorkflowStream";
 import type { copy, UiLocale } from "../copy";
+import { BookOpenIcon, CheckIcon, FileTextIcon, LayersIcon, ScaleIcon, ShieldCheckIcon, SparklesIcon } from "./Icons";
 
 type T = (typeof copy)[UiLocale];
 
 const steps = [
-  { key: "extract", field: "extract" as const, icon: "fa-file-text-o" },
-  { key: "risk", field: "risk" as const, icon: "fa-balance-scale" },
-  { key: "memo", field: "memo" as const, icon: "fa-pencil-square-o" },
-  { key: "gate", field: "gate" as const, icon: "fa-gavel" },
+  { key: "extract", field: "extract" as const },
+  { key: "risk", field: "risk" as const },
+  { key: "memo", field: "memo" as const },
+  { key: "gate", field: "gate" as const },
 ] as const;
 
 function labelFor(t: T, key: (typeof steps)[number]["key"]): string {
@@ -15,6 +16,13 @@ function labelFor(t: T, key: (typeof steps)[number]["key"]): string {
   if (key === "risk") return t.risk;
   if (key === "memo") return t.memo;
   return t.gate;
+}
+
+function StepIcon({ stepKey }: { stepKey: (typeof steps)[number]["key"] }) {
+  if (stepKey === "extract") return <FileTextIcon size={14} />;
+  if (stepKey === "risk") return <ScaleIcon size={14} />;
+  if (stepKey === "memo") return <BookOpenIcon size={14} />;
+  return <ShieldCheckIcon size={14} />;
 }
 
 function statusLabel(t: T, status: string): string {
@@ -50,14 +58,14 @@ export function AgentStepper({
     <div className="agent-stepper" aria-live="polite" aria-busy={streaming}>
       <div className="agent-stepper-head">
         <h2 className="agent-stepper-title">
-          <i className="fa fa-sitemap" aria-hidden="true" />
+          <LayersIcon size={14} />
           {t.pipeline}
         </h2>
         <div className="agent-stepper-meta">
           {lastEvent ? <span className="agent-stepper-event">{lastEvent}</span> : null}
           {tokens > 0 ? (
             <span className="token-pill" title={t.tokens}>
-              <i className="fa fa-database" aria-hidden="true" />
+              <SparklesIcon size={12} />
               {tokens.toLocaleString()} {t.tokens}
             </span>
           ) : null}
@@ -83,9 +91,9 @@ export function AgentStepper({
               <div className="agent-step-node">
                 <span className="agent-step-marker" aria-hidden="true">
                   {tone === "done" ? (
-                    <i className="fa fa-check" />
+                    <CheckIcon size={14} />
                   ) : tone === "active" || tone === "gate" ? (
-                    <i className={`fa ${step.icon}`} />
+                    <StepIcon stepKey={step.key} />
                   ) : (
                     <span className="agent-step-num">{index + 1}</span>
                   )}

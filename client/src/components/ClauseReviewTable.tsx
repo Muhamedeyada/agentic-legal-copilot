@@ -28,7 +28,17 @@ function statusLabel(t: T, status: ClauseCounselStatus): string {
 
 function riskLabel(t: T, row: ClauseTableRow): string {
   if (row.findingCount <= 0 || !row.maxSeverity) return t.clauseRiskNone;
-  return `${row.findingCount} · ${row.maxSeverity}`;
+  return `${row.findingCount} · ${t.severity[row.maxSeverity]}`;
+}
+
+function cleanExcerpt(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#+\s*/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function ClauseReviewTable({
@@ -40,6 +50,7 @@ export function ClauseReviewTable({
   progress,
   onUpsertReview,
   onQuickStatus,
+  onInspectClause,
 }: {
   t: T;
   locale: UiLocale;
@@ -57,6 +68,7 @@ export function ClauseReviewTable({
     },
   ) => void;
   onQuickStatus: (clauseId: string, status: ClauseCounselStatus) => void;
+  onInspectClause?: (clauseId: string) => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | ClauseCounselStatus | "flagged">("all");
@@ -74,29 +86,33 @@ export function ClauseReviewTable({
 
   const editingRow = editingId ? rows.find((r) => r.clause.id === editingId) : undefined;
 
+  const filterItems = [
+    ["all", t.filterAll, counts.total],
+    ["pending", t.clauseStatusPending, counts.pending],
+    ["flagged", t.clauseFilterFlagged, counts.flagged],
+    ["edited", t.clauseStatusEdited, counts.edited],
+    ["approved", t.clauseStatusApproved, counts.approved],
+    ["rejected", t.clauseStatusRejected, counts.rejected],
+  ] as const;
+
   return (
     <section className="clause-review" aria-label={t.clauseReviewTitle}>
       <header className="clause-review-toolbar">
         <div className="clause-review-brand">
           <h2 className="clause-review-title">{t.clauseReviewTitle}</h2>
           <p className="clause-review-counts" aria-live="polite">
-            <span>{t.clauseCountTotal.replace("{n}", String(counts.total))}</span>
-            <span>{t.clauseCountPending.replace("{n}", String(counts.pending))}</span>
-            <span>{t.clauseCountFlagged.replace("{n}", String(counts.flagged))}</span>
+            <span className="clause-count-chip">{t.clauseCountTotal.replace("{n}", String(counts.total))}</span>
+            <span className="clause-count-chip">{t.clauseCountPending.replace("{n}", String(counts.pending))}</span>
+            {counts.flagged > 0 ? (
+              <span className="clause-count-chip is-flagged">
+                {t.clauseCountFlagged.replace("{n}", String(counts.flagged))}
+              </span>
+            ) : null}
           </p>
         </div>
 
         <div className="clause-review-filters" role="toolbar" aria-label={t.clauseFilterLabel}>
-          {(
-            [
-              ["all", t.filterAll],
-              ["pending", t.clauseStatusPending],
-              ["flagged", t.clauseFilterFlagged],
-              ["edited", t.clauseStatusEdited],
-              ["approved", t.clauseStatusApproved],
-              ["rejected", t.clauseStatusRejected],
-            ] as const
-          ).map(([value, label]) => (
+          {filterItems.map(([value, label, count]) => (
             <button
               key={value}
               type="button"
@@ -104,7 +120,8 @@ export function ClauseReviewTable({
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
             >
-              {label}
+              <span>{label}</span>
+              {count > 0 ? <span className="clause-filter-num">{count}</span> : null}
             </button>
           ))}
         </div>
@@ -134,64 +151,81 @@ export function ClauseReviewTable({
               </tr>
             </thead>
             <tbody>
-              {visible.map((row) => (
-                <tr
-                  key={row.clause.id}
-                  className={`clause-review-row is-${row.counsel}${row.live === "streaming" ? " is-streaming" : ""}${row.findingCount > 0 ? " is-flagged" : ""}`}
-                >
-                  <td className="clause-col-index">
-                    <span className="clause-index-pill">{String(row.index).padStart(2, "0")}</span>
-                  </td>
-                  <td className="clause-col-clause">
-                    <p className="clause-row-title" dir="auto">
-                      {row.displayTitle}
-                    </p>
-                    <p className="clause-row-meta">
-                      <span>{row.clause.category}</span>
-                      <span className={`clause-risk-tone is-${row.maxSeverity ?? "none"}`}>
-                        {riskLabel(t, row)}
-                      </span>
-                      {row.live === "streaming" ? (
-                        <span className="clause-live-tone">{t.clauseLiveStreaming}</span>
-                      ) : null}
-                    </p>
-                    <p className="clause-row-excerpt" dir="auto">
-                      {row.displayText.slice(0, 160)}
-                      {row.displayText.length > 160 ? "…" : ""}
-                    </p>
-                  </td>
-                  <td className="clause-col-status">
-                    <span className={`clause-status-pill is-${row.counsel}`}>{statusLabel(t, row.counsel)}</span>
-                  </td>
-                  <td className="clause-col-actions">
-                    <div className="clause-row-actions">
-                      <button
-                        type="button"
-                        className="clause-action-btn is-edit"
-                        onClick={() => setEditingId(row.clause.id)}
-                      >
-                        {t.clauseActionEdit}
-                      </button>
-                      <button
-                        type="button"
-                        className="clause-action-btn is-approve"
-                        disabled={row.counsel === "approved"}
-                        onClick={() => onQuickStatus(row.clause.id, "approved")}
-                      >
-                        {t.clauseActionApprove}
-                      </button>
-                      <button
-                        type="button"
-                        className="clause-action-btn is-reject"
-                        disabled={row.counsel === "rejected"}
-                        onClick={() => onQuickStatus(row.clause.id, "rejected")}
-                      >
-                        {t.clauseActionReject}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {visible.map((row) => {
+                const clauseDir = row.clause.language === "ar" ? "rtl" : row.clause.language === "en" ? "ltr" : "auto";
+                const excerpt = cleanExcerpt(row.displayText);
+                return (
+                  <tr
+                    key={row.clause.id}
+                    className={`clause-review-row is-${row.counsel}${row.live === "streaming" ? " is-streaming" : ""}${row.findingCount > 0 ? " is-flagged" : ""}`}
+                  >
+                    <td className="clause-col-index">
+                      <span className="clause-index-pill">{String(row.index).padStart(2, "0")}</span>
+                    </td>
+                    <td className="clause-col-clause">
+                      <div className="clause-cell-body" dir={clauseDir}>
+                        {onInspectClause ? (
+                          <button
+                            type="button"
+                            className="clause-row-title-btn"
+                            title={t.jumpToClause}
+                            onClick={() => onInspectClause(row.clause.id)}
+                          >
+                            {row.displayTitle}
+                          </button>
+                        ) : (
+                          <p className="clause-row-title">{row.displayTitle}</p>
+                        )}
+                        <p className="clause-row-excerpt">
+                          {excerpt.slice(0, 170)}
+                          {excerpt.length > 170 ? "…" : ""}
+                        </p>
+                      </div>
+                      <div className="clause-row-meta">
+                        <span className="clause-meta-badge">{t.category[row.clause.category] ?? row.clause.category}</span>
+                        {row.findingCount > 0 && row.maxSeverity ? (
+                          <span className={`clause-risk-badge is-${row.maxSeverity}`}>
+                            {riskLabel(t, row)}
+                          </span>
+                        ) : null}
+                        {row.live === "streaming" ? (
+                          <span className="clause-live-badge">{t.clauseLiveStreaming}</span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="clause-col-status">
+                      <span className={`clause-status-pill is-${row.counsel}`}>{statusLabel(t, row.counsel)}</span>
+                    </td>
+                    <td className="clause-col-actions">
+                      <div className="clause-row-actions">
+                        <button
+                          type="button"
+                          className="clause-action-btn is-edit"
+                          onClick={() => setEditingId(row.clause.id)}
+                        >
+                          {t.clauseActionEdit}
+                        </button>
+                        <button
+                          type="button"
+                          className="clause-action-btn is-approve"
+                          disabled={row.counsel === "approved"}
+                          onClick={() => onQuickStatus(row.clause.id, "approved")}
+                        >
+                          {t.clauseActionApprove}
+                        </button>
+                        <button
+                          type="button"
+                          className="clause-action-btn is-reject"
+                          disabled={row.counsel === "rejected"}
+                          onClick={() => onQuickStatus(row.clause.id, "rejected")}
+                        >
+                          {t.clauseActionReject}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {visible.length === 0 ? <p className="clause-review-empty">{t.noFilterMatches}</p> : null}
