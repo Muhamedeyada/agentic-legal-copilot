@@ -61,4 +61,25 @@ describe("StreamingAskUseCase", () => {
     expect(result.answer).toContain("thirty days");
     expect(result.citations.every((c) => c.documentId === DOC.id)).toBe(true);
   });
+
+  it("unwraps fenced JSON answers if a model returns JSON anyway", async () => {
+    const rag = new DirectRagUseCase(catalog, new InMemoryPlaybookAdapter(), new LocalDeterministicEmbeddingAdapter());
+    const jsonCompletion: CompletionPort = {
+      async complete() {
+        return {
+          text: '```json\n{"answer": "Notice period is 30 days [1]."}\n```',
+          providerId: "test",
+          model: "json",
+          usage: { promptTokens: 10, completionTokens: 12 },
+        };
+      },
+    };
+    const ask = new StreamingAskUseCase(rag, jsonCompletion);
+    const result = await ask.askStream(
+      { query: "termination notice period", documentId: DOC.id, scope: "contract" },
+      () => {},
+    );
+    expect(result.refused).toBe(false);
+    expect(result.answer).toBe("Notice period is 30 days [1].");
+  });
 });
