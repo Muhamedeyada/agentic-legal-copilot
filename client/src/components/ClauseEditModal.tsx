@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ClauseCounselStatus, ClauseTableRow } from "../lib/clause-review";
 import type { copy, UiLocale } from "../copy";
+import { CheckIcon, FileTextIcon, XIcon } from "./Icons";
 import { accentBtn, secondaryBtn } from "./ui";
 
 type T = (typeof copy)[UiLocale];
@@ -61,6 +62,13 @@ export function ClauseEditModal({
     };
   }, [onClose]);
 
+  const statusOptions = [
+    ["edited", t.clauseStatusEdited],
+    ["approved", t.clauseStatusApproved],
+    ["rejected", t.clauseStatusRejected],
+    ["pending", t.clauseStatusPending],
+  ] as const;
+
   return createPortal(
     <div className="inspector-layer clause-edit-layer" role="presentation">
       <button type="button" className="inspector-backdrop" aria-label={t.clauseEditClose} onClick={onClose} />
@@ -73,14 +81,23 @@ export function ClauseEditModal({
         dir={locale === "ar" ? "rtl" : "ltr"}
       >
         <header className="clause-edit-head">
-          <div>
-            <p className="clause-edit-kicker">{t.clauseEditKicker}</p>
+          <div className="min-w-0">
+            <p className="clause-edit-kicker">
+              <FileTextIcon size={14} />
+              <span>{t.clauseEditKicker}</span>
+            </p>
             <h2 id={titleId} className="clause-edit-title">
-              {t.clauseIndexLabel.replace("{n}", String(row.index))} · {row.clause.category}
+              {t.clauseIndexLabel.replace("{n}", String(row.index))} · {t.category[row.clause.category]}
             </h2>
           </div>
-          <button ref={closeRef} type="button" className="clause-edit-close" onClick={onClose}>
-            ×
+          <button
+            ref={closeRef}
+            type="button"
+            className="clause-edit-close"
+            aria-label={t.clauseEditClose}
+            onClick={onClose}
+          >
+            <XIcon size={16} />
           </button>
         </header>
 
@@ -98,7 +115,7 @@ export function ClauseEditModal({
             <span>{t.clauseEditText}</span>
             <textarea
               className="clause-edit-textarea"
-              rows={10}
+              rows={9}
               value={text}
               onChange={(e) => setText(e.target.value)}
               dir="auto"
@@ -118,25 +135,25 @@ export function ClauseEditModal({
 
           <fieldset className="clause-edit-status">
             <legend>{t.clauseEditStatus}</legend>
-            {(
-              [
-                ["edited", t.clauseStatusEdited],
-                ["approved", t.clauseStatusApproved],
-                ["rejected", t.clauseStatusRejected],
-                ["pending", t.clauseStatusPending],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className={`clause-edit-status-option ${status === value ? "is-active" : ""}`}>
-                <input
-                  type="radio"
-                  name="clause-status"
-                  value={value}
-                  checked={status === value}
-                  onChange={() => setStatus(value)}
-                />
-                {label}
-              </label>
-            ))}
+            <div className="clause-edit-status-grid">
+              {statusOptions.map(([value, label]) => (
+                <label
+                  key={value}
+                  className={`clause-edit-status-option is-${value} ${status === value ? "is-active" : ""}`}
+                >
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="clause-status"
+                    value={value}
+                    checked={status === value}
+                    onChange={() => setStatus(value)}
+                  />
+                  <span>{label}</span>
+                  {status === value ? <CheckIcon size={14} /> : null}
+                </label>
+              ))}
+            </div>
           </fieldset>
         </div>
 
@@ -156,7 +173,8 @@ export function ClauseEditModal({
               })
             }
           >
-            {t.clauseEditSave}
+            <CheckIcon size={15} />
+            <span>{t.clauseEditSave}</span>
           </button>
         </footer>
       </aside>
