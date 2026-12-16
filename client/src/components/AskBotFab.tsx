@@ -4,6 +4,7 @@ import { copy } from "../copy";
 import { useLocale } from "../locale";
 import { useReview } from "../context/ReviewContext";
 import { AskBotIcon } from "./AskBotIcon";
+import { ArrowRightIcon, XIcon } from "./Icons";
 import { RagChat } from "./RagChat";
 import { secondaryBtn } from "./ui";
 
@@ -56,11 +57,18 @@ export function AskBotFab() {
         >
           <div className="ask-bot-panel-top">
             <p className="ask-bot-panel-title">
-              <AskBotIcon size={16} />
-              {t.askBotTitle}
+              <span className="ask-bot-badge-icon" aria-hidden="true">
+                <AskBotIcon size={16} />
+              </span>
+              <span>{t.askBotTitle}</span>
             </p>
-            <button type="button" className="ask-bot-close" aria-label={t.askBotClose} onClick={() => setOpen(false)}>
-              ×
+            <button
+              type="button"
+              className="ask-bot-close"
+              aria-label={t.askBotClose}
+              onClick={() => setOpen(false)}
+            >
+              <XIcon size={16} />
             </button>
           </div>
           <div className="ask-bot-panel-body">
@@ -80,7 +88,8 @@ export function AskBotFab() {
           </div>
           <div className="ask-bot-panel-foot">
             <Link to="/review/research" className={secondaryBtn} onClick={() => setOpen(false)}>
-              {t.askBotOpenPage}
+              <span>{t.askBotOpenPage}</span>
+              <ArrowRightIcon size={15} className="rtl-flip" />
             </Link>
           </div>
         </div>
@@ -92,14 +101,10 @@ export function AskBotFab() {
         className={`ask-bot-fab ${open ? "is-open" : ""}`}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={t.askBotOpen}
+        aria-label={open ? t.askBotClose : t.askBotOpen}
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? (
-          <i className="fa fa-times" aria-hidden="true" />
-        ) : (
-          <AskBotIcon size={22} />
-        )}
+        {open ? <XIcon size={20} /> : <AskBotIcon size={22} />}
       </button>
     </div>
   );

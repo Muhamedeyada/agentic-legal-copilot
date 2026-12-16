@@ -1,5 +1,6 @@
 import type { WorkflowSnapshot } from "../api/types";
 import type { copy, UiLocale } from "../copy";
+import { CheckIcon, EditIcon, XIcon } from "./Icons";
 import { approveTone, approvedBadge, fieldClass, primaryTone, rejectTone, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
@@ -35,68 +36,70 @@ export function ApprovalBar({
 
   return (
     <div className="approval-bar" aria-label={t.gate}>
-      <div className="approval-bar-status">
-        <div>
+      <div className="approval-bar-top">
+        <div className="approval-bar-status">
           <p className="approval-bar-kicker">{t.gate}</p>
+          {approved ? (
+            <span className={`approval-bar-badge ${approvedBadge}`}>
+              <CheckIcon size={13} />
+              <span>{t.completed}</span>
+            </span>
+          ) : rejected ? (
+            <span className={`approval-bar-badge ${tone.danger.box} ${tone.danger.text}`}>{t.rejected}</span>
+          ) : failed ? (
+            <span className={`approval-bar-badge ${tone.danger.box} ${tone.danger.text}`}>{t.failed}</span>
+          ) : awaiting ? (
+            <span className={`approval-bar-badge gate-glow ${tone.warning.box} ${tone.warning.text}`}>
+              <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-amber-500" />
+              <span>{t.waiting}</span>
+            </span>
+          ) : null}
           {awaiting && !canDecide ? (
             <p className="approval-bar-note">{t.authCounselOnly}</p>
           ) : !awaiting && !approved && !rejected && !failed ? (
             <p className="approval-bar-note">{t.gateLocked}</p>
           ) : null}
         </div>
-        {approved ? (
-          <span className={`approval-bar-badge ${approvedBadge}`}>
-            <i className="fa fa-check" aria-hidden="true" />
-            {t.completed}
-          </span>
-        ) : rejected ? (
-          <span className={`approval-bar-badge ${tone.danger.box} ${tone.danger.text}`}>{t.rejected}</span>
-        ) : failed ? (
-          <span className={`approval-bar-badge ${tone.danger.box} ${tone.danger.text}`}>{t.failed}</span>
-        ) : awaiting ? (
-          <span className={`approval-bar-badge gate-glow ${tone.warning.box} ${tone.warning.text}`}>
-            <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-amber-500" />
-            {t.waiting}
-          </span>
-        ) : null}
-      </div>
 
-      {unlocked ? (
-        <label className="approval-bar-reason">
-          <span className="sr-only">{t.rejectReason}</span>
-          <input
-            className={`${fieldClass} mt-0`}
-            value={reason}
-            placeholder={t.rejectReason}
-            onChange={(e) => onReasonChange(e.target.value)}
-          />
-        </label>
-      ) : null}
+        <div className="approval-bar-controls">
+          {unlocked ? (
+            <label className="approval-bar-reason">
+              <span className="sr-only">{t.rejectReason}</span>
+              <input
+                className={`${fieldClass} approval-bar-input`}
+                value={reason}
+                placeholder={t.rejectReason}
+                onChange={(e) => onReasonChange(e.target.value)}
+              />
+            </label>
+          ) : null}
 
-      <div className="approval-bar-actions">
-        <button type="button" disabled={!unlocked || busy} className={`${approveTone} approval-bar-btn`} onClick={onApprove}>
-          <i className="fa fa-check" aria-hidden="true" />
-          {t.approve}
-        </button>
-        <button
-          type="button"
-          disabled={!unlocked || busy || reason.trim().length === 0}
-          title={unlocked && reason.trim().length === 0 ? t.rejectReason : undefined}
-          className={`${rejectTone} approval-bar-btn`}
-          onClick={onReject}
-        >
-          <i className="fa fa-times" aria-hidden="true" />
-          {t.reject}
-        </button>
-        <button
-          type="button"
-          disabled={!unlocked || busy || draft.trim().length === 0}
-          className={`${primaryTone} approval-bar-btn`}
-          onClick={onEditApprove}
-        >
-          <i className="fa fa-pencil" aria-hidden="true" />
-          {t.editApprove}
-        </button>
+          <div className="approval-bar-actions">
+            <button type="button" disabled={!unlocked || busy} className={`${approveTone} approval-bar-btn`} onClick={onApprove}>
+              <CheckIcon size={14} />
+              <span>{t.approve}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!unlocked || busy || reason.trim().length === 0}
+              title={unlocked && reason.trim().length === 0 ? t.rejectReason : undefined}
+              className={`${rejectTone} approval-bar-btn`}
+              onClick={onReject}
+            >
+              <XIcon size={14} />
+              <span>{t.reject}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!unlocked || busy || draft.trim().length === 0}
+              className={`${primaryTone} approval-bar-btn`}
+              onClick={onEditApprove}
+            >
+              <EditIcon size={14} />
+              <span>{t.editApprove}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
