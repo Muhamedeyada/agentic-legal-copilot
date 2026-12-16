@@ -36,30 +36,30 @@ export function PaneTitle({
 }
 
 export const fieldClass =
-  "mt-1 w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none transition duration-150 placeholder:text-muted focus:border-[var(--color-forest)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--color-forest)_25%,transparent)]";
+  "mt-1 w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink outline-none transition duration-150 placeholder:text-muted focus:border-[var(--accent)] focus:ring-2 focus:ring-[color-mix(in_oklab,var(--accent)_28%,transparent)]";
 
-export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--color-forest)_55%,transparent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--surface)]";
+export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--accent)_60%,transparent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--surface)]";
 
 export const pressable = `cursor-pointer select-none transition duration-150 enabled:active:scale-[0.98] disabled:cursor-not-allowed ${focusRing}`;
 
-export const ghostBtn = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink enabled:hover:border-[var(--color-forest)] enabled:hover:bg-surface-muted enabled:hover:text-[var(--color-forest)] disabled:opacity-40 ${pressable}`;
+export const ghostBtn = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-semibold text-ink enabled:hover:border-[var(--accent)] enabled:hover:bg-surface-muted enabled:hover:text-[var(--accent)] disabled:opacity-40 ${pressable}`;
 
 const btnMd = "inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold";
 export const btnSm = "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold";
 
-export const primaryTone = `rounded-lg bg-[var(--color-ink-deep)] text-white shadow-xs enabled:hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-950 dark:enabled:hover:bg-white ${pressable}`;
+export const primaryTone = `rounded-lg bg-[#0f172a] text-white shadow-xs enabled:hover:bg-slate-800 disabled:opacity-40 dark:bg-[#f1f5f9] dark:text-[#090d16] dark:enabled:hover:bg-white ${pressable}`;
 
-export const accentTone = `rounded-lg bg-[var(--color-forest)] text-white shadow-xs enabled:hover:bg-[var(--color-forest-deep)] disabled:opacity-40 dark:bg-[#2563EB] dark:enabled:hover:bg-[#1D4ED8] ${pressable}`;
+export const accentTone = `rounded-lg bg-[#1e3a8a] text-white shadow-xs enabled:hover:bg-[#172554] disabled:opacity-40 dark:bg-[#2563eb] dark:text-white dark:enabled:hover:bg-[#3b82f6] ${pressable}`;
 
-export const secondaryTone = `rounded-lg border border-line-strong bg-surface text-ink enabled:hover:border-[var(--color-forest)] enabled:hover:bg-surface-muted enabled:hover:text-[var(--color-forest)] disabled:opacity-40 ${pressable}`;
+export const secondaryTone = `rounded-lg border border-line-strong bg-surface text-ink enabled:hover:border-[var(--accent)] enabled:hover:bg-surface-muted enabled:hover:text-[var(--accent)] disabled:opacity-40 ${pressable}`;
 
-export const headerAccentTone = `rounded-lg bg-[var(--color-forest)] text-white shadow-xs enabled:hover:bg-[var(--color-forest-deep)] disabled:opacity-40 dark:bg-[#2563EB] dark:enabled:hover:bg-[#1D4ED8] ${pressable}`;
+export const headerAccentTone = `rounded-lg bg-[#1e3a8a] text-white shadow-xs enabled:hover:bg-[#172554] disabled:opacity-40 dark:bg-[#2563eb] dark:text-white dark:enabled:hover:bg-[#3b82f6] ${pressable}`;
 
-export const headerGhostTone = `rounded-lg border border-line bg-surface text-ink enabled:hover:border-[var(--color-forest)] enabled:hover:bg-surface-muted disabled:opacity-40 ${pressable}`;
+export const headerGhostTone = `rounded-lg border border-line-strong bg-surface text-ink enabled:hover:border-[var(--accent)] enabled:hover:bg-surface-muted enabled:hover:text-[var(--accent)] disabled:opacity-40 ${pressable}`;
 
-export const approveTone = `rounded-lg bg-emerald-700 text-white shadow-xs enabled:hover:bg-emerald-800 disabled:opacity-40 ${pressable}`;
+export const approveTone = `rounded-lg bg-emerald-700 text-white shadow-xs enabled:hover:bg-emerald-800 dark:bg-emerald-600 dark:enabled:hover:bg-emerald-500 disabled:opacity-40 ${pressable}`;
 
-export const rejectTone = `rounded-lg bg-rose-700 text-white shadow-xs enabled:hover:bg-rose-800 disabled:opacity-40 ${pressable}`;
+export const rejectTone = `rounded-lg bg-rose-700 text-white shadow-xs enabled:hover:bg-rose-800 dark:bg-rose-600 dark:enabled:hover:bg-rose-500 disabled:opacity-40 ${pressable}`;
 
 export const primaryBtn = `${primaryTone} ${btnMd}`;
 export const accentBtn = `${accentTone} ${btnMd}`;
