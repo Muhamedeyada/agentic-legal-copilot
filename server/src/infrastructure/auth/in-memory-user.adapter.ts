@@ -1,4 +1,4 @@
-import type { User } from "../../domain/entities/user.js";
+import { toPublicUser, type PublicUser, type User, type UserRole } from "../../domain/entities/user.js";
 import type { UserRepositoryPort } from "../../domain/ports/user-repository.port.js";
 
 export class InMemoryUserRepository implements UserRepositoryPort {
@@ -32,5 +32,18 @@ export class InMemoryUserRepository implements UserRepositoryPort {
     }
     this.byId.set(userId, { ...existing, passwordHash });
     return true;
+  }
+  async updateRole(userId: string, role: UserRole): Promise<User | undefined> {
+    const existing = this.byId.get(userId);
+    if (!existing) {
+      return undefined;
+    }
+    const updated: User = { ...existing, role };
+    this.byId.set(userId, updated);
+    return updated;
+  }
+
+  async list(): Promise<readonly PublicUser[]> {
+    return Array.from(this.byId.values()).map(toPublicUser);
   }
 }

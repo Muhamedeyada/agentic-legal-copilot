@@ -24,6 +24,11 @@ export interface AppConfig {
   readonly analystToken: string;
   readonly counselToken: string;
   readonly jwtSecret: string;
+  readonly supabaseUrl: string;
+  readonly supabaseAnonKey: string;
+  readonly supabaseServiceRoleKey: string;
+  readonly counselInviteCode: string;
+  readonly allowLegacyTokens: boolean;
 }
 
 export const DEMO_ANALYST_TOKEN = "demo-analyst-token";
@@ -54,12 +59,37 @@ export function loadConfig(): AppConfig {
   const isServerless = Boolean(
     process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME,
   );
-  const analystToken = authToken("DEMO_API_TOKEN", DEMO_ANALYST_TOKEN, nodeEnv);
-  const counselToken = authToken("COUNSEL_TOKEN", DEMO_COUNSEL_TOKEN, nodeEnv);
-  if (analystToken === counselToken) {
+  const supabaseUrl = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").trim();
+  const supabaseAnonKey = (
+    process.env.SUPABASE_ANON_KEY ??
+    process.env.SUPABASE_PUBLISHABLE_KEY ??
+    process.env.VITE_SUPABASE_ANON_KEY ??
+    ""
+  ).trim();
+  const supabaseServiceRoleKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ??
+    process.env.SUPABASE_SECRET_KEY ??
+    ""
+  ).trim();
+  const counselInviteCode = (process.env.COUNSEL_INVITE_CODE ?? "").trim();
+  const supabaseEnabled =
+    nodeEnv !== "test" && supabaseUrl.length > 0 && supabaseAnonKey.length > 0;
+  const allowLegacyTokens =
+    nodeEnv === "test" ||
+    process.env.ALLOW_DEMO_TOKENS === "true" ||
+    (!supabaseEnabled && nodeEnv !== "production");
+  const analystToken = supabaseEnabled && !allowLegacyTokens
+    ? ""
+    : authToken("DEMO_API_TOKEN", DEMO_ANALYST_TOKEN, nodeEnv);
+  const counselToken = supabaseEnabled && !allowLegacyTokens
+    ? ""
+    : authToken("COUNSEL_TOKEN", DEMO_COUNSEL_TOKEN, nodeEnv);
+  if (allowLegacyTokens && analystToken === counselToken) {
     throw new Error("DEMO_API_TOKEN and COUNSEL_TOKEN must differ.");
   }
-  const jwtSecret = authToken("JWT_SECRET", "dev-jwt-secret-change-me", nodeEnv);
+  const jwtSecret = supabaseEnabled
+    ? (process.env.JWT_SECRET?.trim() || "supabase-managed-jwt")
+    : authToken("JWT_SECRET", "dev-jwt-secret-change-me", nodeEnv);
   const defaultDatabaseUrl =
     nodeEnv === "test" ? ":memory:" : isServerless ? "/tmp/app.db" : "";
   const defaultPersistence =
@@ -98,5 +128,10 @@ export function loadConfig(): AppConfig {
     analystToken,
     counselToken,
     jwtSecret,
+    supabaseUrl: nodeEnv === "test" ? "" : supabaseUrl,
+    supabaseAnonKey: nodeEnv === "test" ? "" : supabaseAnonKey,
+    supabaseServiceRoleKey: nodeEnv === "test" ? "" : supabaseServiceRoleKey,
+    counselInviteCode,
+    allowLegacyTokens,
   };
 }

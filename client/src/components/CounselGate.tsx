@@ -6,6 +6,7 @@ import type { copy, UiLocale } from "../copy";
 import { useAuth } from "../context/AuthContext";
 import { buildMemoMarkdown, downloadTextFile } from "../lib/export-memo";
 import { mergeMemoWithInserts } from "../lib/playbook-insert";
+import { canDecideMemo } from "../lib/roles";
 import { CopyButton } from "./CopyButton";
 import { PrintMemo } from "./PrintMemo";
 import { CitationBadge } from "./CitationBadge";
@@ -46,7 +47,7 @@ export function CounselGate({
   const awaiting = snapshot?.state === "AWAITING_APPROVAL";
   const memo = snapshot?.memo;
   const approved = Boolean(snapshot?.state === "COMPLETED" && memo?.approvedByCounsel);
-  const isCounsel = auth.user?.role === "counsel";
+  const isCounsel = canDecideMemo(auth.user?.role);
 
   useEffect(() => {
     if (!memo) {

@@ -69,6 +69,9 @@ export function createApp(deps: HttpDeps): Express {
   const health = healthRouter({
     config: deps.config,
     authDurable: deps.authDurable ?? Boolean(deps.databasePath),
+    authProvider: deps.auth.provider,
+    counselInviteEnabled: deps.auth.counselInviteEnabled,
+    roleManagementEnabled: deps.auth.canMutateRoles,
     ...(deps.databasePath ? { databasePath: deps.databasePath } : {}),
   });
   app.use("/health", health);
@@ -78,12 +81,14 @@ export function createApp(deps: HttpDeps): Express {
     authRouter(deps.auth, {
       analystToken: deps.config.analystToken,
       counselToken: deps.config.counselToken,
+      allowLegacyTokens: deps.config.allowLegacyTokens,
     }),
   );
 
   const auth = authenticate({
     analystToken: deps.config.analystToken,
     counselToken: deps.config.counselToken,
+    allowLegacyTokens: deps.config.allowLegacyTokens,
     tokens: deps.auth.tokens,
   });
   app.use("/events", auth, sseRouter());

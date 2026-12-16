@@ -27,11 +27,16 @@ export interface AuthTokens {
 
 export interface AuthenticateOptions extends AuthTokens {
   readonly tokens: AuthTokenPort;
+  readonly allowLegacyTokens?: boolean;
 }
 
 export const COUNSEL_FORBIDDEN = { error: "Forbidden: Requires Legal Counsel authorization" } as const;
+export const ADMIN_FORBIDDEN = { error: "Forbidden: Requires Administrator authorization" } as const;
 
 function tokenMatches(candidate: string, expected: string): boolean {
+  if (!expected) {
+    return false;
+  }
   const a = createHash("sha256").update(candidate).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
@@ -65,49 +70,70 @@ function roleForLegacyToken(token: string, tokens: AuthTokens): UserRole | undef
   return undefined;
 }
 
+function narrowRole(actual: UserRole, requested: unknown): UserRole {
+  if ((actual === "counsel" || actual === "admin") && requested === "analyst") {
+    return "analyst";
+  }
+  return actual;
+}
+
 export function authenticate(options: AuthenticateOptions): RequestHandler {
   return (req, res, next) => {
-    const token = bearerToken(req);
-    if (!token) {
-      res.status(401).json({ error: "UNAUTHENTICATED", message: "Bearer token is required." });
-      return;
-    }
+    void (async () => {
+      const token = bearerToken(req);
+      if (!token) {
+        res.status(401).json({ error: "UNAUTHENTICATED", message: "Bearer token is required." });
+        return;
+      }
 
-    const claims = options.tokens.verify(token);
-    if (claims) {
-      const requested = req.headers["x-user-role"];
-      const role: UserRole =
-        claims.role === "counsel" && requested === "analyst" ? "analyst" : claims.role;
-      req.user = {
-        userId: claims.userId,
-        role,
-        email: claims.email,
-        displayName: claims.displayName,
-      };
-      next();
-      return;
-    }
+      const claims = await options.tokens.verify(token);
+      if (claims) {
+        const role = narrowRole(claims.role, req.headers["x-user-role"]);
+        req.user = {
+          userId: claims.userId,
+          role,
+          email: claims.email,
+          displayName: claims.displayName,
+        };
+        next();
+        return;
+      }
 
-    const legacyRole = roleForLegacyToken(token, options);
-    if (!legacyRole) {
+      if (options.allowLegacyTokens !== false) {
+        const legacyRole = roleForLegacyToken(token, options);
+        if (legacyRole) {
+          const role = narrowRole(legacyRole, req.headers["x-user-role"]);
+          req.user = { userId: `demo-${role}`, role };
+          next();
+          return;
+        }
+      }
+
       res.status(401).json({ error: "UNAUTHENTICATED", message: "Invalid bearer token." });
-      return;
-    }
-    const requested = req.headers["x-user-role"];
-    const role: UserRole =
-      legacyRole === "counsel" && requested === "analyst" ? "analyst" : legacyRole;
-    req.user = { userId: `demo-${role}`, role };
-    next();
+    })().catch((err) => {
+      next(err);
+    });
   };
 }
 
 export function counselId(req: Request): string {
-  return req.user?.displayName ?? req.user?.userId ?? "anonymous";
+  if (req.user?.displayName && req.user?.email) {
+    return `${req.user.displayName} <${req.user.email}>`;
+  }
+  return req.user?.displayName ?? req.user?.email ?? req.user?.userId ?? "anonymous";
 }
 
 export const requireCounsel: RequestHandler = (req, res, next) => {
-  if (req.user?.role !== "counsel") {
+  if (req.user?.role !== "counsel" && req.user?.role !== "admin") {
     res.status(403).json(COUNSEL_FORBIDDEN);
+    return;
+  }
+  next();
+};
+
+export const requireAdmin: RequestHandler = (req, res, next) => {
+  if (req.user?.role !== "admin") {
+    res.status(403).json(ADMIN_FORBIDDEN);
     return;
   }
   next();
