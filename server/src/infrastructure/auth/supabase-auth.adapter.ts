@@ -116,12 +116,35 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
     return error || !data ? undefined : mapProfile(data as ProfileRow);
   }
 
+  async signIn(email: string, password: string): Promise<{ token: string; user: PublicUser } | null> {
+    const { data, error } = await this.publicClient.auth.signInWithPassword({ email, password });
+    if (error || !data.session?.access_token || !data.user) {
+      return null;
+    }
+    const token = data.session.access_token;
+    const profile = await this.getProfile(data.user.id, token);
+    const resolvedEmail = profile?.email ?? data.user.email ?? email;
+    const metaName =
+      typeof data.user.user_metadata?.display_name === "string"
+        ? data.user.user_metadata.display_name.trim()
+        : "";
+    return {
+      token,
+      user: profile ?? {
+        id: data.user.id,
+        email: resolvedEmail,
+        displayName: metaName || resolvedEmail.split("@")[0] || "User",
+        role: "analyst",
+      },
+    };
+  }
+
   async createUser(input: {
     email: string;
     password: string;
     displayName: string;
     role: UserRole;
-  }): Promise<PublicUser> {
+  }): Promise<{ user: PublicUser; token?: string }> {
     const admin = this.requireAdmin();
     const { data, error } = await admin.auth.admin.createUser({
       email: input.email,
@@ -155,15 +178,22 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
       )
       .select(PROFILE_FIELDS)
       .single();
-    if (upsertError || !row) {
-      return {
-        id: userId,
-        email: input.email,
-        displayName: input.displayName,
-        role: input.role,
-      };
-    }
-    return mapProfile(row as ProfileRow);
+
+    const user: PublicUser =
+      !upsertError && row
+        ? mapProfile(row as ProfileRow)
+        : {
+            id: userId,
+            email: input.email,
+            displayName: input.displayName,
+            role: input.role,
+          };
+
+    const signedIn = await this.signIn(input.email, input.password).catch(() => null);
+    return {
+      user,
+      ...(signedIn?.token ? { token: signedIn.token } : {}),
+    };
   }
 
   async listUsers(): Promise<readonly PublicUser[]> {
