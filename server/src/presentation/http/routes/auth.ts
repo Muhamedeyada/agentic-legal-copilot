@@ -5,6 +5,7 @@ import {
   AuthInviteCodeError,
   AuthValidationError,
   type AuthSession,
+  type SignupRole,
 } from "../../../application/auth/register-user.js";
 import { AuthCredentialsError } from "../../../application/auth/login-user.js";
 import { RoleManagementUnavailableError } from "../../../infrastructure/auth/supabase-auth.adapter.js";
@@ -47,12 +48,16 @@ export function authRouter(
       email?: unknown;
       password?: unknown;
       displayName?: unknown;
+      role?: unknown;
       counselInviteCode?: unknown;
     };
+    const signupRole: SignupRole | undefined =
+      body.role === "counsel" ? "counsel" : body.role === "analyst" ? "analyst" : undefined;
     const input = {
       email: typeof body.email === "string" ? body.email : "",
       password: typeof body.password === "string" ? body.password : "",
       displayName: typeof body.displayName === "string" ? body.displayName : "",
+      ...(signupRole ? { role: signupRole } : {}),
       ...(typeof body.counselInviteCode === "string"
         ? { counselInviteCode: body.counselInviteCode }
         : {}),

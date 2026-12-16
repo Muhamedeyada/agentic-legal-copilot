@@ -61,6 +61,7 @@ export async function registerAccount(input: {
   email: string;
   password: string;
   displayName: string;
+  role: "analyst" | "counsel";
   counselInviteCode?: string;
 }): Promise<RegisterApiResult> {
   const res = await fetch(`${base}/api/auth/register`, {
