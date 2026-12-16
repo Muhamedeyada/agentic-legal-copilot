@@ -58,3 +58,5 @@ chroma_db/
 
 # OS
 desktop.ini
+
+.agent/
