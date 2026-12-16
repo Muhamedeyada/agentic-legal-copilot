@@ -23,18 +23,37 @@ import type { ApprovalPort } from "../domain/ports/approval.port.js";
 import type { RunStorePort } from "../domain/ports/run-store.port.js";
 import type { UserRepositoryPort } from "../domain/ports/user-repository.port.js";
 import type { AuthTokenPort } from "../domain/ports/auth-token.port.js";
-import { RegisterUserUseCase } from "../application/auth/register-user.js";
+import { toPublicUser, type PublicUser, type UserRole } from "../domain/entities/user.js";
+import {
+  AuthInviteCodeError,
+  RegisterUserUseCase,
+  secretMatches,
+} from "../application/auth/register-user.js";
 import { LoginUserUseCase } from "../application/auth/login-user.js";
 import { ScryptPasswordHasher } from "./auth/scrypt-password.adapter.js";
 import { Hs256JwtAdapter } from "./auth/hs256-jwt.adapter.js";
 import { SqliteUserRepository } from "./auth/sqlite-user.adapter.js";
 import { InMemoryUserRepository } from "./auth/in-memory-user.adapter.js";
+import { SupabaseAuthAdapter } from "./auth/supabase-auth.adapter.js";
+
+export type AuthProviderKind = "supabase" | "local";
 
 export interface AuthServices {
+  readonly provider: AuthProviderKind;
   readonly users: UserRepositoryPort;
   readonly tokens: AuthTokenPort;
   readonly register: RegisterUserUseCase;
   readonly login: LoginUserUseCase;
+  readonly counselInviteEnabled: boolean;
+  readonly canMutateRoles: boolean;
+  getProfile(userId: string, accessToken?: string): Promise<PublicUser | undefined>;
+  redeemCounselCode(
+    userId: string,
+    code: string,
+    accessToken?: string,
+  ): Promise<{ user: PublicUser; token?: string }>;
+  listUsers(): Promise<readonly PublicUser[]>;
+  setUserRole(userId: string, role: UserRole): Promise<PublicUser | undefined>;
 }
 
 export interface LegalServices {
@@ -166,12 +185,84 @@ function createStores(config: AppConfig): Stores {
 
 function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices {
   const passwords = new ScryptPasswordHasher();
-  const tokens = new Hs256JwtAdapter(config.jwtSecret);
+  const localTokens = new Hs256JwtAdapter(config.jwtSecret);
+  const register = new RegisterUserUseCase(users, passwords, localTokens, config.counselInviteCode);
+  const login = new LoginUserUseCase(users, passwords, localTokens);
+  const inviteCode = config.counselInviteCode.trim();
+  const useSupabase = config.supabaseUrl.length > 0 && config.supabaseAnonKey.length > 0;
+
+  if (useSupabase) {
+    const supabase = new SupabaseAuthAdapter({
+      url: config.supabaseUrl,
+      publishableKey: config.supabaseAnonKey,
+      serviceRoleKey: config.supabaseServiceRoleKey,
+    });
+    return {
+      provider: "supabase",
+      users,
+      tokens: supabase,
+      register,
+      login,
+      counselInviteEnabled: inviteCode.length > 0 && supabase.canMutateRoles,
+      canMutateRoles: supabase.canMutateRoles,
+      getProfile: (userId, accessToken) => supabase.getProfile(userId, accessToken),
+      redeemCounselCode: async (userId, code, accessToken) => {
+        if (!secretMatches(code.trim(), inviteCode)) {
+          throw new AuthInviteCodeError();
+        }
+        const current = await supabase.getProfile(userId, accessToken);
+        if (current && (current.role === "counsel" || current.role === "admin")) {
+          return { user: current };
+        }
+        const updated = await supabase.setUserRole(userId, "counsel");
+        if (!updated) {
+          throw new Error("Profile not found.");
+        }
+        return { user: updated };
+      },
+      listUsers: () => supabase.listUsers(),
+      setUserRole: (userId, role) => supabase.setUserRole(userId, role),
+    };
+  }
+
   return {
+    provider: "local",
     users,
-    tokens,
-    register: new RegisterUserUseCase(users, passwords, tokens),
-    login: new LoginUserUseCase(users, passwords, tokens),
+    tokens: localTokens,
+    register,
+    login,
+    counselInviteEnabled: inviteCode.length > 0,
+    canMutateRoles: true,
+    getProfile: async (userId) => {
+      const stored = await users.findById(userId);
+      return stored ? toPublicUser(stored) : undefined;
+    },
+    redeemCounselCode: async (userId, code) => {
+      if (!secretMatches(code.trim(), inviteCode)) {
+        throw new AuthInviteCodeError();
+      }
+      const existing = await users.findById(userId);
+      if (!existing) {
+        throw new Error("User not found.");
+      }
+      const nextUser =
+        existing.role === "counsel" || existing.role === "admin"
+          ? existing
+          : (await users.updateRole(userId, "counsel")) ?? existing;
+      const publicUser = toPublicUser(nextUser);
+      const token = localTokens.issue({
+        userId: publicUser.id,
+        email: publicUser.email,
+        displayName: publicUser.displayName,
+        role: publicUser.role,
+      });
+      return { user: publicUser, token };
+    },
+    listUsers: () => users.list(),
+    setUserRole: async (userId, role) => {
+      const updated = await users.updateRole(userId, role);
+      return updated ? toPublicUser(updated) : undefined;
+    },
   };
 }
 
@@ -193,7 +284,8 @@ export function createLegalServices(config: AppConfig): LegalServices {
     maxRetries: 1,
     stepTimeoutMs: Math.max(30_000, config.llmTimeoutMs * 2 + 5_000),
   });
-  const authDurable = isDurableAuthPath(path);
+  const auth = createAuth(users, config);
+  const authDurable = auth.provider === "supabase" || isDurableAuthPath(path);
   if (!authDurable) {
     console.warn(
       "[alc-server] Auth storage is ephemeral (memory or /tmp). Accounts created here will disappear after idle/cold starts.",
@@ -207,7 +299,7 @@ export function createLegalServices(config: AppConfig): LegalServices {
     rag,
     streamingAsk: new StreamingAskUseCase(rag, completion),
     ingest: new IngestDocumentUseCase(new DocumentTextExtractor(), catalog, config.maxUploadChars),
-    auth: createAuth(users, config),
+    auth,
     databasePath: path,
     authDurable,
     interruptedRuns,

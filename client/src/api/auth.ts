@@ -1,4 +1,4 @@
-export type UserRole = "analyst" | "counsel";
+export type UserRole = "analyst" | "counsel" | "admin";
 
 export interface AuthUser {
   readonly id: string;
@@ -14,6 +14,7 @@ export interface AuthPermissions {
   readonly approveMemo: boolean;
   readonly rejectMemo: boolean;
   readonly editApproveMemo: boolean;
+  readonly manageRoles: boolean;
 }
 
 export interface AuthSession {
@@ -54,7 +55,7 @@ export async function registerAccount(input: {
   email: string;
   password: string;
   displayName: string;
-  role: UserRole;
+  counselInviteCode?: string;
 }): Promise<AuthSession> {
   const res = await fetch(`${base}/api/auth/register`, {
     method: "POST",
@@ -94,8 +95,59 @@ export async function fetchCurrentUser(
   return (await res.json()) as { user: AuthUser; permissions?: AuthPermissions };
 }
 
+export async function redeemCounselInvite(
+  token: string,
+  code: string,
+): Promise<{ user: AuthUser; permissions?: AuthPermissions; token?: string }> {
+  const res = await fetch(`${base}/api/auth/redeem-counsel-code`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as { user: AuthUser; permissions?: AuthPermissions; token?: string };
+}
+
+export async function listManagedUsers(token: string): Promise<AuthUser[]> {
+  const res = await fetch(`${base}/api/auth/users`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  const data = (await res.json()) as { users: AuthUser[] };
+  return data.users;
+}
+
+export async function updateManagedUserRole(
+  token: string,
+  userId: string,
+  role: UserRole,
+): Promise<{ user: AuthUser; permissions?: AuthPermissions }> {
+  const res = await fetch(`${base}/api/auth/users/${encodeURIComponent(userId)}/role`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ role }),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as { user: AuthUser; permissions?: AuthPermissions };
+}
+
 export interface AuthHealth {
   readonly authDurable: boolean;
+  readonly authProvider?: "supabase" | "local";
+  readonly counselInviteEnabled?: boolean;
+  readonly roleManagementEnabled?: boolean;
 }
 
 export async function fetchAuthHealth(): Promise<AuthHealth | null> {
@@ -104,8 +156,22 @@ export async function fetchAuthHealth(): Promise<AuthHealth | null> {
     if (!res.ok) {
       return null;
     }
-    const data = (await res.json()) as { authDurable?: boolean };
-    return { authDurable: data.authDurable !== false };
+    const data = (await res.json()) as {
+      authDurable?: boolean;
+      authProvider?: "supabase" | "local";
+      counselInviteEnabled?: boolean;
+      roleManagementEnabled?: boolean;
+    };
+    return {
+      authDurable: data.authDurable !== false,
+      ...(data.authProvider ? { authProvider: data.authProvider } : {}),
+      ...(typeof data.counselInviteEnabled === "boolean"
+        ? { counselInviteEnabled: data.counselInviteEnabled }
+        : {}),
+      ...(typeof data.roleManagementEnabled === "boolean"
+        ? { roleManagementEnabled: data.roleManagementEnabled }
+        : {}),
+    };
   } catch {
     return null;
   }

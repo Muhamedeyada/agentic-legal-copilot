@@ -17,6 +17,7 @@ const FORBIDDEN = [
   /from\s+["']dotenv["']/,
   /from\s+["']better-sqlite3["']/,
   /from\s+["']node:sqlite["']/,
+  /from\s+["']@supabase\//,
   /from\s+["'].*presentation\//,
   /from\s+["'].*infrastructure\//,
 ];

@@ -13,6 +13,7 @@
     "eval": "tsx src/evaluation/run_eval.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
     "better-sqlite3": "^12.11.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

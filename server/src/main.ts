@@ -14,7 +14,7 @@ if (llmAdapter === "mock" && !config.allowMockLlm) {
 
 const server = app.listen(config.port, config.host, () => {
   console.log(
-    `[alc-server] D1T1 listening on http://${config.host}:${config.port} (llm=${llmAdapter}/${llmModel}, mockAllowed=${config.allowMockLlm}, persistence=${services.databasePath ?? "memory"}, authDurable=${services.authDurable})`,
+    `[alc-server] D1T1 listening on http://${config.host}:${config.port} (llm=${llmAdapter}/${llmModel}, mockAllowed=${config.allowMockLlm}, persistence=${services.databasePath ?? "memory"}, authProvider=${services.auth.provider}, authDurable=${services.authDurable})`,
   );
 });
 
