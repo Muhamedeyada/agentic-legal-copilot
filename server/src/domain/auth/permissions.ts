@@ -7,10 +7,11 @@ export interface RolePermissions {
   readonly approveMemo: boolean;
   readonly rejectMemo: boolean;
   readonly editApproveMemo: boolean;
+  readonly manageRoles: boolean;
 }
 
 export function permissionsFor(role: UserRole): RolePermissions {
-  const canDecide = role === "counsel";
+  const canDecide = role === "counsel" || role === "admin";
   return {
     runReview: true,
     uploadContract: true,
@@ -18,5 +19,6 @@ export function permissionsFor(role: UserRole): RolePermissions {
     approveMemo: canDecide,
     rejectMemo: canDecide,
     editApproveMemo: canDecide,
+    manageRoles: role === "admin",
   };
 }

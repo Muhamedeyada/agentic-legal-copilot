@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { AuthApiError, type UserRole } from "../api/auth";
+import { AuthApiError } from "../api/auth";
 import { copy } from "../copy";
 import { useAuth } from "../context/AuthContext";
-import { useAuthDurable } from "../hooks/useAuthDurable";
+import { useAuthHealth } from "../hooks/useAuthDurable";
 import { useLocale } from "../locale";
 import { AppChrome } from "../components/AppChrome";
 import { PasswordField } from "../components/PasswordField";
@@ -13,7 +13,7 @@ export function SignupPage() {
   const { locale } = useLocale();
   const t = copy[locale];
   const auth = useAuth();
-  const authDurable = useAuthDurable();
+  const authHealth = useAuthHealth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/review/select";
@@ -21,20 +21,37 @@ export function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState<UserRole>("analyst");
+  const [role, setRole] = useState<"analyst" | "counsel">("analyst");
+  const [counselInviteCode, setCounselInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (auth.ready && auth.user) {
     return <Navigate to={from} replace />;
   }
 
+  const requiresInviteCode = role === "counsel" && Boolean(authHealth?.counselInviteEnabled);
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      await auth.register({ email, password, displayName, role });
+      const result = await auth.register({
+        email,
+        password,
+        displayName,
+        role,
+        ...(requiresInviteCode && counselInviteCode.trim().length > 0
+          ? { counselInviteCode: counselInviteCode.trim() }
+          : {}),
+      });
+      if (result.needsEmailConfirmation) {
+        setNotice(t.authConfirmEmailNotice);
+        return;
+      }
       navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof AuthApiError ? err.message : t.authSignupFailed);
@@ -58,13 +75,9 @@ export function SignupPage() {
               <h1 className="auth-title">{t.authSignupTitle}</h1>
               <p className="auth-lede">{t.authSignupLede}</p>
             </header>
-            {authDurable === false ? (
+            {authHealth?.authDurable === false ? (
               <p className="auth-ephemeral" role="status">
                 {t.authEphemeralWarn}
-              </p>
-            ) : authDurable === true ? (
-              <p className="auth-durable" role="status">
-                {t.authDurableHint}
               </p>
             ) : null}
             <form className="auth-form" onSubmit={onSubmit}>
@@ -128,6 +141,25 @@ export function SignupPage() {
                 </div>
                 <p className="auth-role-hint">{t.authRoleHint}</p>
               </fieldset>
+              {requiresInviteCode ? (
+                <label className="auth-field">
+                  <span>{t.authInviteLabel}</span>
+                  <input
+                    className="auth-input"
+                    type="password"
+                    autoComplete="off"
+                    required
+                    placeholder={t.authInvitePlaceholder}
+                    value={counselInviteCode}
+                    onChange={(e) => setCounselInviteCode(e.target.value)}
+                  />
+                </label>
+              ) : null}
+              {notice ? (
+                <p className="auth-durable" role="status">
+                  {notice}
+                </p>
+              ) : null}
               {error ? (
                 <p className="auth-error" role="alert">
                   {error}

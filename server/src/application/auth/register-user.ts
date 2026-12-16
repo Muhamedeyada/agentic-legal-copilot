@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import type { PublicUser, UserRole } from "../../domain/entities/user.js";
 import { toPublicUser } from "../../domain/entities/user.js";
 import type { AuthTokenPort } from "../../domain/ports/auth-token.port.js";
@@ -21,11 +21,22 @@ export class AuthValidationError extends Error {
   }
 }
 
+export class AuthInviteCodeError extends Error {
+  readonly code = "INVALID_INVITE_CODE" as const;
+  constructor(message = "Invalid counsel invite code.") {
+    super(message);
+    this.name = "AuthInviteCodeError";
+  }
+}
+
+export type SignupRole = "analyst" | "counsel";
+
 export interface RegisterUserInput {
   readonly email: string;
   readonly password: string;
   readonly displayName: string;
-  readonly role: UserRole;
+  readonly role?: SignupRole;
+  readonly counselInviteCode?: string;
 }
 
 export interface AuthSession {
@@ -37,11 +48,46 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function secretMatches(candidate: string, expected: string): boolean {
+  if (!expected || !candidate) {
+    return false;
+  }
+  const a = createHash("sha256").update(candidate).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+export function resolveSignupRole(
+  requestedRole: SignupRole | undefined,
+  providedCode: string | undefined,
+  requiredInviteCode: string,
+): UserRole {
+  const expected = requiredInviteCode.trim();
+  const code = providedCode?.trim() ?? "";
+
+  if (code.length > 0) {
+    if (!secretMatches(code, expected)) {
+      throw new AuthInviteCodeError();
+    }
+    return "counsel";
+  }
+
+  if (requestedRole === "counsel") {
+    if (expected.length > 0) {
+      throw new AuthInviteCodeError();
+    }
+    return "counsel";
+  }
+
+  return "analyst";
+}
+
 export class RegisterUserUseCase {
   constructor(
     private readonly users: UserRepositoryPort,
     private readonly passwords: PasswordHasherPort,
     private readonly tokens: AuthTokenPort,
+    private readonly counselInviteCode = "",
   ) {}
 
   async execute(input: RegisterUserInput): Promise<AuthSession> {
@@ -56,9 +102,9 @@ export class RegisterUserUseCase {
     if (input.password.length < 8) {
       throw new AuthValidationError("Password must be at least 8 characters.");
     }
-    if (input.role !== "analyst" && input.role !== "counsel") {
-      throw new AuthValidationError("Role must be analyst or counsel.");
-    }
+
+    const role = resolveSignupRole(input.role, input.counselInviteCode, this.counselInviteCode);
+
     const existing = await this.users.findByEmail(email);
     if (existing) {
       throw new AuthConflictError();
@@ -67,7 +113,7 @@ export class RegisterUserUseCase {
       id: randomUUID(),
       email,
       displayName,
-      role: input.role,
+      role,
       passwordHash: await this.passwords.hash(input.password),
       createdAt: new Date().toISOString(),
     });
