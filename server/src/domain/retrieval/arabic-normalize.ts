@@ -42,15 +42,81 @@ const EN_STOP = new Set([
   "will",
   "may",
   "not",
+  "what",
+  "which",
+  "who",
+  "where",
+  "when",
+  "why",
+  "how",
+  "does",
+  "do",
+  "did",
+  "can",
+  "could",
+  "would",
+  "should",
+  "there",
+  "their",
+  "about",
 ]);
 
-const AR_STOP = new Set(["في", "من", "على", "الى", "إلى", "و", "أو", "ان", "أن", "ال", "هذا", "هذه", "ذلك"]);
+const AR_STOP = new Set([
+  "في",
+  "من",
+  "علي",
+  "الي",
+  "او",
+  "ان",
+  "ال",
+  "هذا",
+  "هذه",
+  "ذلك",
+  "تلك",
+  "ما",
+  "هي",
+  "هو",
+  "هل",
+  "كيف",
+  "كم",
+  "متي",
+  "اين",
+  "عن",
+  "مع",
+  "بين",
+  "كل",
+  "اي",
+  "التي",
+  "الذي",
+  "تم",
+  "قد",
+  "لم",
+  "لن",
+  "لا",
+  "ليس",
+  "كان",
+  "يكون",
+  "تكون",
+  "عند",
+  "بعد",
+  "قبل",
+]);
 
 function stemArabic(token: string): string {
   if (!/[\u0600-\u06FF]/.test(token)) {
     return token;
   }
-  return token.replace(/(ها|هم|هن|ات|ون|ين|ان|وا)$/u, "").replace(/[هة]$/u, "");
+  let s = token;
+  if (s.length >= 5) {
+    s = s.replace(/^(وال|بال|كال|فال|ال|لل)/u, "");
+  }
+  if (s.length >= 5) {
+    s = s.replace(/(ها|هم|هن|ات|ون|ين|ان|وا)$/u, "");
+  }
+  if (s.length >= 4) {
+    s = s.replace(/[هة]$/u, "");
+  }
+  return s;
 }
 
 function stemEnglish(token: string): string {

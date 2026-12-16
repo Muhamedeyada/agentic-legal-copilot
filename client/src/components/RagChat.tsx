@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { RagAnswer } from "../api/types";
 import type { copy, UiLocale } from "../copy";
 import { CitationBadge } from "./CitationBadge";
@@ -186,7 +186,9 @@ export function RagChat({
         {!busy && result && !result.refused ? (
           <article className="ask-desk-answer">
             <p className="ask-desk-answer-label">{t.askAnswer}</p>
-            <pre className="ask-desk-answer-body">{result.answer}</pre>
+            <div className="ask-answer-prose" dir="auto">
+              <FormattedAnswer text={result.answer} />
+            </div>
             {result.citations.length > 0 ? (
               <div className="ask-desk-answer-cites">
                 {result.citations.map((c, i) => (
@@ -198,7 +200,7 @@ export function RagChat({
                         ? `${c.documentId} · ${c.locator || c.chunkId}`
                         : c.locator || c.chunkId
                     }
-                    hint={c.excerpt.slice(0, 120)}
+                    hint={c.excerpt.slice(0, 140)}
                     target={{
                       chunkId: c.chunkId,
                       documentId: c.documentId,
@@ -221,4 +223,61 @@ export function RagChat({
       </div>
     </div>
   );
+}
+
+function renderInline(line: string): ReactNode[] {
+  const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={idx} className="memo-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function FormattedAnswer({ text }: { text: string }) {
+  const lines = text.trim().split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let items: string[] = [];
+
+  function flush(prefix: string): void {
+    if (items.length === 0) return;
+    blocks.push(
+      <ul key={`${prefix}-ul`} className="ask-answer-list">
+        {items.map((item, idx) => (
+          <li key={idx}>{renderInline(item)}</li>
+        ))}
+      </ul>,
+    );
+    items = [];
+  }
+
+  lines.forEach((raw, idx) => {
+    const line = raw.trim();
+    if (!line) {
+      flush(`b-${idx}`);
+      return;
+    }
+    const bullet = /^[-*•]\s+(.+)$/.exec(line);
+    if (bullet) {
+      items.push(bullet[1]!);
+      return;
+    }
+    flush(`p-${idx}`);
+    blocks.push(
+      <p key={`p-${idx}`} className="ask-answer-p">
+        {renderInline(line.replace(/^#+\s*/, ""))}
+      </p>,
+    );
+  });
+
+  flush("end");
+  return <>{blocks}</>;
 }
