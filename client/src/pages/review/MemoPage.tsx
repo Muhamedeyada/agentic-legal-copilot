@@ -61,6 +61,12 @@ export function MemoPage() {
             onDraftChange={review.setMemoDraft}
             draftPulse={review.draftPulse}
             counselId={review.counselId}
+            approval={{
+              busy: review.deciding,
+              canDecide,
+              onApprove: () => void review.handleApprove(),
+              onEditApprove: () => void review.handleEditApprove(),
+            }}
           />
         </section>
         <aside className="step-pane memo-side" aria-label={t.trace}>
