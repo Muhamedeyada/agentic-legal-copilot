@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActivityIcon, ChevronDownIcon } from "./Icons";
 import { focusRing } from "./ui";
 import type { WorkflowSnapshot } from "../api/types";
 import type { copy, UiLocale } from "../copy";
@@ -30,8 +31,8 @@ export function TraceDrawer({
       <div className="run-summary">
         <header className="run-summary-head">
           <h2 className="run-summary-title">
-            <i className="fa fa-line-chart" aria-hidden="true" />
-            {t.trace}
+            <ActivityIcon size={15} />
+            <span>{t.trace}</span>
           </h2>
           <p className="run-summary-hint">{t.traceHint}</p>
         </header>
@@ -63,9 +64,9 @@ export function TraceDrawer({
           aria-expanded={logOpen}
           onClick={() => setLogOpen((v) => !v)}
         >
-          <span>
-            <i className={`fa ${logOpen ? "fa-chevron-up" : "fa-chevron-down"}`} aria-hidden="true" />
-            {logOpen ? t.traceHideLog : t.traceShowLog}
+          <span className="run-log-toggle-label">
+            <ChevronDownIcon size={15} className={`run-log-chevron ${logOpen ? "is-open" : ""}`} />
+            <span>{logOpen ? t.traceHideLog : t.traceShowLog}</span>
           </span>
           <span className="run-log-count">{traces.length}</span>
         </button>
