@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Legal Copilot · Contract review</title>
     <meta name="description" content="Bilingual Arabic and English contract review: clause map, playbook risks, draft memo, and counsel approval before release." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.svg?v=2" />
     <meta name="theme-color" content="#1E3A8A" />
     <script>
       (function () {
@@ -14,6 +14,8 @@
         try { stored = localStorage.getItem("app-theme"); } catch (e) {}
         var dark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#090D16" : "#1E3A8A");
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
