@@ -1,3 +1,5 @@
+import { normalizeArabic } from "./arabic-normalize.js";
+
 const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["termination", "إنهاء"],
   ["terminate", "إنهاء"],
@@ -6,6 +8,9 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["one day", "يوم واحد"],
   ["convenience", "للراحة"],
   ["period", "مدة"],
+  ["duration", "مدة"],
+  ["term", "مدة العقد"],
+  ["breach", "إخلال"],
   ["liability", "مسؤولية"],
   ["unlimited", "بلا سقف"],
   ["indemnity", "تعويض"],
@@ -14,8 +19,13 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["monetary cap", "سقف نقدي"],
   ["governing law", "القانون الحاكم"],
   ["jurisdiction", "الاختصاص"],
+  ["arbitration", "تحكيم"],
+  ["dispute", "نزاع"],
+  ["disputes", "منازعات"],
   ["confidential", "سرية"],
   ["confidentiality", "السرية"],
+  ["nda", "عدم إفشاء"],
+  ["non-disclosure", "عدم إفشاء"],
   ["survive", "تسري"],
   ["duties", "التزامات"],
   ["intellectual property", "ملكية فكرية"],
@@ -23,6 +33,8 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["assigns", "يتنازل"],
   ["irrevocably assigns", "يتنازل تنازلا"],
   ["customer data", "بيانات العميل"],
+  ["affiliate", "الشركة التابعة"],
+  ["non-solicitation", "عدم الاستقطاب"],
   ["fifteen percent", "خمسة عشر"],
   ["late fee", "غرام"],
   ["england and wales", "إنجلترا وويلز"],
@@ -36,12 +48,13 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
 
 export function expandBilingualQuery(query: string): string {
   const extras: string[] = [];
-  const lower = query.toLowerCase();
+  const normalized = normalizeArabic(query);
   for (const [en, ar] of PAIRS) {
-    if (lower.includes(en) && !query.includes(ar)) {
+    const arNorm = normalizeArabic(ar);
+    if (normalized.includes(en) && !normalized.includes(arNorm)) {
       extras.push(ar);
     }
-    if (query.includes(ar) && !lower.includes(en)) {
+    if (normalized.includes(arNorm) && !normalized.includes(en)) {
       extras.push(en);
     }
   }
