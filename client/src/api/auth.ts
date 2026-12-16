@@ -51,12 +51,18 @@ async function parseError(res: Response): Promise<AuthApiError> {
   return new AuthApiError(res.status, data.error ?? "AUTH_ERROR", data.message ?? "Request failed");
 }
 
+export interface RegisterApiResult {
+  readonly token?: string;
+  readonly user: AuthUser;
+  readonly permissions?: AuthPermissions;
+}
+
 export async function registerAccount(input: {
   email: string;
   password: string;
   displayName: string;
   counselInviteCode?: string;
-}): Promise<AuthSession> {
+}): Promise<RegisterApiResult> {
   const res = await fetch(`${base}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -65,7 +71,7 @@ export async function registerAccount(input: {
   if (!res.ok) {
     throw await parseError(res);
   }
-  return (await res.json()) as AuthSession;
+  return (await res.json()) as RegisterApiResult;
 }
 
 export async function loginAccount(input: {
