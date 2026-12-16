@@ -203,7 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ...(input.counselInviteCode ? { counselInviteCode: input.counselInviteCode } : {}),
           });
         } catch (err) {
-          if (err instanceof AuthApiError && err.code === "USE_SUPABASE_AUTH") {
+          if (err instanceof AuthApiError && err.code === "SUPABASE_SERVICE_ROLE_KEY_MISSING") {
             fallbackToClientSignup = true;
           } else {
             throw err;

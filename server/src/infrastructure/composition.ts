@@ -33,7 +33,7 @@ import {
   secretMatches,
   type SignupRole,
 } from "../application/auth/register-user.js";
-import { LoginUserUseCase } from "../application/auth/login-user.js";
+import { AuthCredentialsError, LoginUserUseCase } from "../application/auth/login-user.js";
 import { ScryptPasswordHasher } from "./auth/scrypt-password.adapter.js";
 import { Hs256JwtAdapter } from "./auth/hs256-jwt.adapter.js";
 import { SqliteUserRepository } from "./auth/sqlite-user.adapter.js";
@@ -57,7 +57,8 @@ export interface AuthServices {
     displayName: string;
     role?: SignupRole;
     counselInviteCode?: string;
-  }): Promise<PublicUser>;
+  }): Promise<{ user: PublicUser; token?: string }>;
+  loginSupabaseUser?(email: string, password: string): Promise<{ token: string; user: PublicUser }>;
   redeemCounselCode(
     userId: string,
     code: string,
@@ -239,6 +240,17 @@ function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices 
           }
           throw err;
         }
+      },
+      loginSupabaseUser: async (email, password) => {
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail || password.length === 0) {
+          throw new AuthValidationError("Email and password are required.");
+        }
+        const signedIn = await supabase.signIn(cleanEmail, password);
+        if (!signedIn) {
+          throw new AuthCredentialsError();
+        }
+        return signedIn;
       },
       redeemCounselCode: async (userId, code, accessToken) => {
         if (!secretMatches(code.trim(), inviteCode)) {
