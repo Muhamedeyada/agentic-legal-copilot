@@ -154,7 +154,6 @@ export function SettingsPage() {
               </li>
             </ul>
           </div>
-
           {auth.user?.role === "analyst" ? (
             <form className="auth-form mt-4" onSubmit={onUnlockCounsel}>
               <p className="settings-label">{t.settingsUnlockTitle}</p>
@@ -236,7 +235,6 @@ export function SettingsPage() {
             )}
           </section>
         ) : null}
-
         <section className="settings-panel" aria-labelledby="settings-appearance">
           <h2 id="settings-appearance" className="settings-section-title">
             {t.settingsAppearance}

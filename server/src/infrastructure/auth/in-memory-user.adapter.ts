@@ -33,7 +33,6 @@ export class InMemoryUserRepository implements UserRepositoryPort {
     this.byId.set(userId, { ...existing, passwordHash });
     return true;
   }
-
   async updateRole(userId: string, role: UserRole): Promise<User | undefined> {
     const existing = this.byId.get(userId);
     if (!existing) {
