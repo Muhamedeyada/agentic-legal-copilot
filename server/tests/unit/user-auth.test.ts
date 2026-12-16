@@ -43,13 +43,21 @@ afterAll(async () => {
 });
 
 describe("user auth and authorization", () => {
-  it("always assigns analyst on public signup even if client sends role", async () => {
+  it("blocks counsel without invite code when invite code is enabled, and never allows self-admin", async () => {
+    const blocked = await jsonReq("/api/auth/register", "POST", {
+      email: `blocked-${Date.now()}@example.com`,
+      password: "password123",
+      displayName: "Blocked Counsel",
+      role: "counsel",
+    });
+    expect(blocked.status).toBe(403);
+
     const email = `escalation-${Date.now()}@example.com`;
     const register = await jsonReq("/api/auth/register", "POST", {
       email,
       password: "password123",
       displayName: "Regular User",
-      role: "counsel",
+      role: "admin",
     });
     expect(register.status).toBe(201);
     const created = (await register.json()) as {
@@ -71,6 +79,55 @@ describe("user auth and authorization", () => {
       headers: { Authorization: `Bearer ${created.token}` },
     });
     expect(contracts.status).toBe(200);
+  });
+
+  it("saves selected analyst or counsel role when invite code is not required", async () => {
+    const openConfig = {
+      ...loadConfig(),
+      openaiApiKey: "",
+      rateLimitPerMinute: 1_000,
+      jwtSecret: "open-jwt-secret",
+      counselInviteCode: "",
+      persistence: "memory" as const,
+    };
+    const openApp = createApp({ config: openConfig, ...createLegalServices(openConfig) });
+    const openServer = openApp.listen(0, "127.0.0.1");
+    await new Promise<void>((resolve) => openServer.once("listening", () => resolve()));
+    const openBase = `http://127.0.0.1:${(openServer.address() as AddressInfo).port}`;
+    try {
+      const counselRes = await fetch(`${openBase}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: `open-counsel-${Date.now()}@example.com`,
+          password: "password123",
+          displayName: "Open Counsel",
+          role: "counsel",
+        }),
+      });
+      expect(counselRes.status).toBe(201);
+      const counselData = (await counselRes.json()) as {
+        user: { role: string };
+        permissions: { approveMemo: boolean };
+      };
+      expect(counselData.user.role).toBe("counsel");
+      expect(counselData.permissions.approveMemo).toBe(true);
+
+      const adminAttempt = await fetch(`${openBase}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: `open-admin-${Date.now()}@example.com`,
+          password: "password123",
+          displayName: "No Admin",
+          role: "admin",
+        }),
+      });
+      expect(adminAttempt.status).toBe(201);
+      expect(((await adminAttempt.json()) as { user: { role: string } }).user.role).toBe("analyst");
+    } finally {
+      await new Promise<void>((resolve) => openServer.close(() => resolve()));
+    }
   });
 
   it("grants counsel only with a valid invite code", async () => {

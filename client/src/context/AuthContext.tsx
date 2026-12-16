@@ -36,6 +36,7 @@ interface AuthContextValue {
     email: string;
     password: string;
     displayName: string;
+    role: "analyst" | "counsel";
     counselInviteCode?: string;
   }) => Promise<RegisterResult>;
   readonly redeemCounselCode: (code: string) => Promise<void>;
@@ -187,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: string;
       password: string;
       displayName: string;
+      role: "analyst" | "counsel";
       counselInviteCode?: string;
     }): Promise<RegisterResult> => {
       if (supabase) {
@@ -197,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email,
             password: input.password,
             displayName: input.displayName.trim(),
+            role: input.role,
             ...(input.counselInviteCode ? { counselInviteCode: input.counselInviteCode } : {}),
           });
         } catch (err) {

@@ -29,10 +29,13 @@ export class AuthInviteCodeError extends Error {
   }
 }
 
+export type SignupRole = "analyst" | "counsel";
+
 export interface RegisterUserInput {
   readonly email: string;
   readonly password: string;
   readonly displayName: string;
+  readonly role?: SignupRole;
   readonly counselInviteCode?: string;
 }
 
@@ -52,6 +55,31 @@ export function secretMatches(candidate: string, expected: string): boolean {
   const a = createHash("sha256").update(candidate).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
+}
+
+export function resolveSignupRole(
+  requestedRole: SignupRole | undefined,
+  providedCode: string | undefined,
+  requiredInviteCode: string,
+): UserRole {
+  const expected = requiredInviteCode.trim();
+  const code = providedCode?.trim() ?? "";
+
+  if (code.length > 0) {
+    if (!secretMatches(code, expected)) {
+      throw new AuthInviteCodeError();
+    }
+    return "counsel";
+  }
+
+  if (requestedRole === "counsel") {
+    if (expected.length > 0) {
+      throw new AuthInviteCodeError();
+    }
+    return "counsel";
+  }
+
+  return "analyst";
 }
 
 export class RegisterUserUseCase {
@@ -75,14 +103,7 @@ export class RegisterUserUseCase {
       throw new AuthValidationError("Password must be at least 8 characters.");
     }
 
-    let role: UserRole = "analyst";
-    const providedCode = input.counselInviteCode?.trim() ?? "";
-    if (providedCode.length > 0) {
-      if (!secretMatches(providedCode, this.counselInviteCode.trim())) {
-        throw new AuthInviteCodeError();
-      }
-      role = "counsel";
-    }
+    const role = resolveSignupRole(input.role, input.counselInviteCode, this.counselInviteCode);
 
     const existing = await this.users.findByEmail(email);
     if (existing) {

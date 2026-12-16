@@ -29,7 +29,9 @@ import {
   AuthInviteCodeError,
   AuthValidationError,
   RegisterUserUseCase,
+  resolveSignupRole,
   secretMatches,
+  type SignupRole,
 } from "../application/auth/register-user.js";
 import { LoginUserUseCase } from "../application/auth/login-user.js";
 import { ScryptPasswordHasher } from "./auth/scrypt-password.adapter.js";
@@ -53,6 +55,7 @@ export interface AuthServices {
     email: string;
     password: string;
     displayName: string;
+    role?: SignupRole;
     counselInviteCode?: string;
   }): Promise<PublicUser>;
   redeemCounselCode(
@@ -226,14 +229,7 @@ function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices 
         if (input.password.length < 8) {
           throw new AuthValidationError("Password must be at least 8 characters.");
         }
-        let role: UserRole = "analyst";
-        const providedCode = input.counselInviteCode?.trim() ?? "";
-        if (providedCode.length > 0) {
-          if (!secretMatches(providedCode, inviteCode)) {
-            throw new AuthInviteCodeError();
-          }
-          role = "counsel";
-        }
+        const role = resolveSignupRole(input.role, input.counselInviteCode, inviteCode);
         try {
           return await supabase.createUser({ email, password: input.password, displayName, role });
         } catch (err) {
