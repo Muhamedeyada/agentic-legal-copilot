@@ -116,6 +116,56 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
     return error || !data ? undefined : mapProfile(data as ProfileRow);
   }
 
+  async createUser(input: {
+    email: string;
+    password: string;
+    displayName: string;
+    role: UserRole;
+  }): Promise<PublicUser> {
+    const admin = this.requireAdmin();
+    const { data, error } = await admin.auth.admin.createUser({
+      email: input.email,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: { display_name: input.displayName },
+      app_metadata: { role: input.role },
+    });
+    if (error || !data.user) {
+      const msg = error?.message ?? "Could not create account.";
+      const duplicate =
+        error?.code === "email_exists" || /already\s+(been\s+)?registered|already\s+exists/i.test(msg);
+      const err = new Error(duplicate ? "An account with this email already exists." : msg) as Error & {
+        code?: string;
+      };
+      err.code = duplicate ? "EMAIL_TAKEN" : "SIGNUP_FAILED";
+      throw err;
+    }
+
+    const userId = data.user.id;
+    const { data: row, error: upsertError } = await admin
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          email: input.email,
+          display_name: input.displayName,
+          role: input.role,
+        },
+        { onConflict: "id" },
+      )
+      .select(PROFILE_FIELDS)
+      .single();
+    if (upsertError || !row) {
+      return {
+        id: userId,
+        email: input.email,
+        displayName: input.displayName,
+        role: input.role,
+      };
+    }
+    return mapProfile(row as ProfileRow);
+  }
+
   async listUsers(): Promise<readonly PublicUser[]> {
     const admin = this.requireAdmin();
     const { data, error } = await admin

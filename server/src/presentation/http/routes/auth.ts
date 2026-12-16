@@ -43,28 +43,36 @@ export function authRouter(
   });
 
   router.post("/register", async (req, res) => {
-    if (auth.provider === "supabase") {
-      res.status(400).json({
-        error: "USE_SUPABASE_AUTH",
-        message: "Registration is handled via Supabase Auth on the client.",
-      });
-      return;
-    }
+    const body = req.body as {
+      email?: unknown;
+      password?: unknown;
+      displayName?: unknown;
+      counselInviteCode?: unknown;
+    };
+    const input = {
+      email: typeof body.email === "string" ? body.email : "",
+      password: typeof body.password === "string" ? body.password : "",
+      displayName: typeof body.displayName === "string" ? body.displayName : "",
+      ...(typeof body.counselInviteCode === "string"
+        ? { counselInviteCode: body.counselInviteCode }
+        : {}),
+    };
+
     try {
-      const body = req.body as {
-        email?: unknown;
-        password?: unknown;
-        displayName?: unknown;
-        counselInviteCode?: unknown;
-      };
-      const session = await auth.register.execute({
-        email: typeof body.email === "string" ? body.email : "",
-        password: typeof body.password === "string" ? body.password : "",
-        displayName: typeof body.displayName === "string" ? body.displayName : "",
-        ...(typeof body.counselInviteCode === "string"
-          ? { counselInviteCode: body.counselInviteCode }
-          : {}),
-      });
+      if (auth.provider === "supabase") {
+        if (!auth.canMutateRoles || !auth.registerSupabaseUser) {
+          res.status(400).json({
+            error: "USE_SUPABASE_AUTH",
+            message: "Registration is handled via Supabase Auth on the client.",
+          });
+          return;
+        }
+        const user = await auth.registerSupabaseUser(input);
+        res.status(201).json({ user, permissions: permissionsFor(user.role) });
+        return;
+      }
+
+      const session = await auth.register.execute(input);
       res.status(201).json(sessionBody(session));
     } catch (err) {
       if (err instanceof AuthValidationError) {
@@ -77,6 +85,10 @@ export function authRouter(
       }
       if (err instanceof AuthConflictError) {
         res.status(409).json({ error: err.code, message: err.message });
+        return;
+      }
+      if (err instanceof RoleManagementUnavailableError) {
+        res.status(503).json({ error: err.code, message: err.message });
         return;
       }
       throw err;

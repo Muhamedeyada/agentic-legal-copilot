@@ -25,7 +25,9 @@ import type { UserRepositoryPort } from "../domain/ports/user-repository.port.js
 import type { AuthTokenPort } from "../domain/ports/auth-token.port.js";
 import { toPublicUser, type PublicUser, type UserRole } from "../domain/entities/user.js";
 import {
+  AuthConflictError,
   AuthInviteCodeError,
+  AuthValidationError,
   RegisterUserUseCase,
   secretMatches,
 } from "../application/auth/register-user.js";
@@ -47,6 +49,12 @@ export interface AuthServices {
   readonly counselInviteEnabled: boolean;
   readonly canMutateRoles: boolean;
   getProfile(userId: string, accessToken?: string): Promise<PublicUser | undefined>;
+  registerSupabaseUser?(input: {
+    email: string;
+    password: string;
+    displayName: string;
+    counselInviteCode?: string;
+  }): Promise<PublicUser>;
   redeemCounselCode(
     userId: string,
     code: string,
@@ -206,6 +214,36 @@ function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices 
       counselInviteEnabled: inviteCode.length > 0 && supabase.canMutateRoles,
       canMutateRoles: supabase.canMutateRoles,
       getProfile: (userId, accessToken) => supabase.getProfile(userId, accessToken),
+      registerSupabaseUser: async (input) => {
+        const email = input.email.trim().toLowerCase();
+        const displayName = input.displayName.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new AuthValidationError("Enter a valid email address.");
+        }
+        if (displayName.length < 2 || displayName.length > 80) {
+          throw new AuthValidationError("Display name must be between 2 and 80 characters.");
+        }
+        if (input.password.length < 8) {
+          throw new AuthValidationError("Password must be at least 8 characters.");
+        }
+        let role: UserRole = "analyst";
+        const providedCode = input.counselInviteCode?.trim() ?? "";
+        if (providedCode.length > 0) {
+          if (!secretMatches(providedCode, inviteCode)) {
+            throw new AuthInviteCodeError();
+          }
+          role = "counsel";
+        }
+        try {
+          return await supabase.createUser({ email, password: input.password, displayName, role });
+        } catch (err) {
+          const code = (err as { code?: string })?.code;
+          if (code === "EMAIL_TAKEN") {
+            throw new AuthConflictError();
+          }
+          throw err;
+        }
+      },
       redeemCounselCode: async (userId, code, accessToken) => {
         if (!secretMatches(code.trim(), inviteCode)) {
           throw new AuthInviteCodeError();

@@ -190,14 +190,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       counselInviteCode?: string;
     }): Promise<RegisterResult> => {
       if (supabase) {
+        const email = input.email.trim();
+        let fallbackToClientSignup = false;
+        try {
+          await registerAccount({
+            email,
+            password: input.password,
+            displayName: input.displayName.trim(),
+            ...(input.counselInviteCode ? { counselInviteCode: input.counselInviteCode } : {}),
+          });
+        } catch (err) {
+          if (err instanceof AuthApiError && err.code === "USE_SUPABASE_AUTH") {
+            fallbackToClientSignup = true;
+          } else {
+            throw err;
+          }
+        }
+
+        if (!fallbackToClientSignup) {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password: input.password,
+          });
+          if (error || !data.session?.access_token) {
+            throw new AuthApiError(401, "SIGNIN_FAILED", error?.message ?? "Account created. Please sign in.");
+          }
+          await syncFromToken(data.session.access_token);
+          return { needsEmailConfirmation: false };
+        }
+
         const { data, error } = await supabase.auth.signUp({
-          email: input.email.trim(),
+          email,
           password: input.password,
-          options: {
-            data: {
-              display_name: input.displayName.trim(),
-            },
-          },
+          options: { data: { display_name: input.displayName.trim() } },
         });
         if (error) {
           throw new AuthApiError(400, "SIGNUP_FAILED", error.message);
@@ -206,24 +231,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!accessToken) {
           return { needsEmailConfirmation: true };
         }
-        let inviteError: string | undefined;
         const code = input.counselInviteCode?.trim() ?? "";
         if (code.length > 0) {
-          try {
-            const promoted = await redeemCounselInvite(accessToken, code);
-            applySession(promoted.token ?? accessToken, promoted.user, promoted.permissions);
-            return { needsEmailConfirmation: false };
-          } catch (err) {
-            inviteError = err instanceof AuthApiError ? err.message : "Could not apply invite code.";
-          }
+          const promoted = await redeemCounselInvite(accessToken, code);
+          applySession(promoted.token ?? accessToken, promoted.user, promoted.permissions);
+          return { needsEmailConfirmation: false };
         }
         await syncFromToken(accessToken);
-        return {
-          needsEmailConfirmation: false,
-          ...(inviteError ? { inviteError } : {}),
-        };
+        return { needsEmailConfirmation: false };
       }
       const session = await registerAccount(input);
+      if (!session.token) {
+        throw new AuthApiError(500, "AUTH_ERROR", "Missing session token.");
+      }
       applySession(session.token, session.user, session.permissions);
       return { needsEmailConfirmation: false };
     },
