@@ -59,7 +59,8 @@ function lexicalScore(query: string, expanded: string, heading: string, blob: st
 
 function pushContractChunks(doc: ContractRecord, query: string, expanded: string, into: CandidateRow[]): void {
   for (const [index, part] of splitClauses(doc.text).entries()) {
-    const heading = part.heading || part.title || doc.title;
+    const rawHeading = part.heading || part.title || doc.title;
+    const heading = rawHeading.replace(/^#+\s*/, "").trim() || doc.title;
     const blob = `${heading} ${part.text}`;
     const chunkId = `${doc.id}:clause:${index + 1}`;
     into.push({
@@ -71,7 +72,7 @@ function pushContractChunks(doc: ContractRecord, query: string, expanded: string
         documentId: doc.id,
         source: "contract",
         locator: heading,
-        excerpt: part.text.slice(0, 560),
+        excerpt: part.text.slice(0, 1400),
         language: part.language === "ar" ? "ar" : "en",
       },
     });
@@ -174,7 +175,7 @@ export class DirectRagUseCase {
           documentId: clause.id,
           source: "playbook",
           locator: clause.title,
-          excerpt: clause.text.slice(0, 560),
+          excerpt: clause.text.slice(0, 1400),
           language: clause.language,
         },
       });
