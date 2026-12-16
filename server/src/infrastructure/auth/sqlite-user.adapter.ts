@@ -72,7 +72,6 @@ export class SqliteUserRepository implements UserRepositoryPort {
     }
     return result.changes > 0;
   }
-
   async updateRole(userId: string, role: UserRole): Promise<User | undefined> {
     const result = this.db
       .prepare(`UPDATE users SET role = ? WHERE id = ?`)
