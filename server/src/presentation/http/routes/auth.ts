@@ -66,14 +66,18 @@ export function authRouter(
     try {
       if (auth.provider === "supabase") {
         if (!auth.canMutateRoles || !auth.registerSupabaseUser) {
-          res.status(400).json({
-            error: "USE_SUPABASE_AUTH",
-            message: "Registration is handled via Supabase Auth on the client.",
+          res.status(503).json({
+            error: "SUPABASE_SERVICE_ROLE_KEY_MISSING",
+            message: "Server is missing SUPABASE_SERVICE_ROLE_KEY in environment variables.",
           });
           return;
         }
-        const user = await auth.registerSupabaseUser(input);
-        res.status(201).json({ user, permissions: permissionsFor(user.role) });
+        const created = await auth.registerSupabaseUser(input);
+        res.status(201).json({
+          ...(created.token ? { token: created.token } : {}),
+          user: created.user,
+          permissions: permissionsFor(created.user.role),
+        });
         return;
       }
 
@@ -101,19 +105,18 @@ export function authRouter(
   });
 
   router.post("/login", async (req, res) => {
-    if (auth.provider === "supabase") {
-      res.status(400).json({
-        error: "USE_SUPABASE_AUTH",
-        message: "Sign-in is handled via Supabase Auth on the client.",
-      });
-      return;
-    }
     try {
       const body = req.body as { email?: unknown; password?: unknown };
-      const session = await auth.login.execute({
-        email: typeof body.email === "string" ? body.email : "",
-        password: typeof body.password === "string" ? body.password : "",
-      });
+      const email = typeof body.email === "string" ? body.email : "";
+      const password = typeof body.password === "string" ? body.password : "";
+
+      if (auth.provider === "supabase" && auth.loginSupabaseUser) {
+        const session = await auth.loginSupabaseUser(email, password);
+        res.status(200).json(sessionBody(session));
+        return;
+      }
+
+      const session = await auth.login.execute({ email, password });
       res.status(200).json(sessionBody(session));
     } catch (err) {
       if (err instanceof AuthValidationError) {
