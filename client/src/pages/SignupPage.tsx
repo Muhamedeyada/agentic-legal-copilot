@@ -75,10 +75,6 @@ export function SignupPage() {
               <p className="auth-ephemeral" role="status">
                 {t.authEphemeralWarn}
               </p>
-            ) : authDurable === true ? (
-              <p className="auth-durable" role="status">
-                {t.authDurableHint}
-              </p>
             ) : null}
             <form className="auth-form" onSubmit={onSubmit}>
               <label className="auth-field">

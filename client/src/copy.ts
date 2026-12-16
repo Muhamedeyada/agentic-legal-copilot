@@ -337,7 +337,6 @@ export const copy = {
     authFailed: "Wrong email or password.",
     authSignupFailed: "Could not create account. Try another email.",
     authEphemeralWarn: "This server does not keep accounts after restart. Configure Supabase for durable cloud auth.",
-    authDurableHint: "Accounts are verified and persisted securely between sessions.",
     authSignedInAs: "Signed in as",
     authCounselOnly: "Counsel role required to approve or reject.",
     severity: {
@@ -692,7 +691,6 @@ export const copy = {
     authFailed: "البريد أو كلمة المرور غير صحيحة.",
     authSignupFailed: "تعذّر إنشاء الحساب. جرّب بريداً آخر.",
     authEphemeralWarn: "هذا الخادم لا يحتفظ بالحسابات بعد إعادة التشغيل. فعّل Supabase لحفظ الحسابات بشكل دائم.",
-    authDurableHint: "يتم التحقق من الحسابات وحفظها بأمان بين الجلسات.",
     authSignedInAs: "مسجّل باسم",
     authCounselOnly: "دور المستشار مطلوب للاعتماد أو الرفض.",
     severity: {
