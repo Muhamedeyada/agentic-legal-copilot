@@ -6,6 +6,7 @@ import { clauseDomId } from "../lib/resolve-citation";
 import { highlightRiskPhrases } from "../lib/highlight-risk";
 import { usePlaybookInspector } from "./PlaybookInspectorHost";
 import { RedlineViewer } from "./RedlineViewer";
+import { FileTextIcon } from "./Icons";
 import { pressable, severityBadge, severityRail, severityRank } from "./ui";
 
 type T = (typeof copy)[UiLocale];
@@ -59,16 +60,19 @@ export function DocumentCanvas({
   return (
     <>
       <div className="ws-section-header">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="type-label truncate text-ink">{selected?.title ?? t.noContract}</span>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <FileTextIcon size={15} className="shrink-0 text-[var(--accent)]" />
+          <span className="type-label truncate text-ink" dir="auto">
+            {selected?.title ?? t.noContract}
+          </span>
           {streaming ? (
-            <span className="type-caption flex shrink-0 items-center gap-1.5 font-medium text-[var(--color-forest)] dark:text-[#7eb59d]">
-              <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-forest)]" />
+            <span className="type-caption flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-subtle)] px-2 py-0.5 font-semibold text-[var(--accent)]">
+              <span className="status-pulse inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
               {t.active}
             </span>
           ) : null}
         </div>
-        <div className="type-caption flex shrink-0 rounded-lg bg-surface-sunken p-0.5 font-semibold" role="tablist">
+        <div className="doc-mode-switch" role="tablist">
           {(["document", "redlines"] as const).map((m) => (
             <button
               key={m}
@@ -76,9 +80,7 @@ export function DocumentCanvas({
               role="tab"
               aria-selected={mode === m}
               disabled={m === "redlines" && findings.length === 0}
-              className={`rounded-md px-2.5 py-1 ${pressable} ${
-                mode === m ? "bg-surface text-ink shadow-sm" : "text-body enabled:hover:text-ink"
-              }`}
+              className={`doc-mode-btn ${pressable} ${mode === m ? "is-active" : ""}`}
               onClick={() => setMode(m)}
             >
               {m === "document" ? t.documentView : t.redlineView}
@@ -87,20 +89,31 @@ export function DocumentCanvas({
         </div>
       </div>
 
-      <div className="ws-pane-scroll">
+      <div className="ws-pane-scroll doc-canvas-stage">
         {mode === "redlines" ? (
-          <div className="mx-auto max-w-3xl p-4">
+          <div className="mx-auto max-w-3xl p-4 sm:p-6">
             <RedlineViewer t={t} locale={locale} findings={findings} clauses={clauses} />
           </div>
         ) : !selected ? (
           <p className="type-ui p-8 text-center text-muted">{t.noContract}</p>
         ) : (
           <article className="doc-canvas contract-body mx-auto max-w-3xl" dir={documentDir} lang={selected.language}>
-            <h1 className="type-subtitle mb-6 tracking-tight text-ink">{selected.title}</h1>
+            <header className="doc-canvas-head">
+              <h1 className="doc-canvas-title">{selected.title}</h1>
+              <div className="doc-canvas-meta" dir="ltr">
+                {selected.contractType ? <span className="meta-chip">{selected.contractType}</span> : null}
+                <span className="meta-chip">{selected.language === "ar" ? "AR · RTL" : "EN · LTR"}</span>
+                {clauses.length > 0 ? (
+                  <span className="meta-chip">
+                    {clauses.length} {t.clausesUnit}
+                  </span>
+                ) : null}
+              </div>
+            </header>
             {clauses.length === 0 ? (
               <pre className="type-prose whitespace-pre-wrap font-[inherit] text-ink">{selected.text}</pre>
             ) : (
-              <div className="space-y-1">
+              <div className="doc-clause-stack">
                 {clauses.map((c) => (
                   <ClauseBlock
                     key={c.id}
@@ -142,20 +155,20 @@ function ClauseBlock({
       dir={clause.language === "ar" ? "rtl" : clause.language === "en" ? "ltr" : undefined}
       lang={clause.language === "mixed" ? undefined : clause.language}
       aria-label={heading}
-      className={`scroll-mt-14 rounded-e-lg border-s-4 py-2.5 ps-4 pe-2 transition-colors duration-150 ${rail} ${
-        focused ? "bg-[var(--color-forest-soft)] dark:bg-[color-mix(in_oklab,#1a4337_45%,transparent)]" : top ? "hover:bg-surface-muted" : ""
+      className={`doc-clause-block scroll-mt-14 border-s-4 ${rail} ${
+        focused ? "is-focused" : top ? "has-risk" : ""
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
         <h2 className="type-ui font-sans font-semibold text-ink">{heading}</h2>
         {findings.length > 0 ? (
-          <div className="flex flex-wrap gap-1 font-sans">
+          <div className="flex flex-wrap gap-1.5 font-sans">
             {findings.map((f) => (
               <button
                 key={f.id}
                 type="button"
                 title={t.inspectPlaybook}
-                className={`type-caption rounded-md px-1.5 py-0.5 font-bold uppercase ${pressable} ${severityBadge[f.severity]}`}
+                className={`type-caption rounded-full px-2.5 py-0.5 font-bold uppercase ${pressable} ${severityBadge[f.severity]}`}
                 onClick={() => onInspect(f)}
               >
                 {t.severity[f.severity]} · {t.category[f.category]}
@@ -164,7 +177,7 @@ function ClauseBlock({
           </div>
         ) : null}
       </div>
-      <p className="type-prose mt-1.5 whitespace-pre-wrap text-ink">
+      <p className="type-prose mt-2 whitespace-pre-wrap text-body">
         {top ? <HighlightedClause text={clause.text} /> : clause.text}
       </p>
     </section>

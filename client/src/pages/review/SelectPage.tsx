@@ -4,6 +4,7 @@ import { useLocale } from "../../locale";
 import { useReview } from "../../context/ReviewContext";
 import { DocumentNavigator } from "../../components/DocumentNavigator";
 import { StepPageHeader } from "../../components/StepPageHeader";
+import { FileTextIcon } from "../../components/Icons";
 import { accentBtn, btnDisabled } from "../../components/ui";
 
 export function SelectPage() {
@@ -49,16 +50,31 @@ export function SelectPage() {
             onUpload={(file) => void review.handleUpload(file)}
           />
         </aside>
-        <section className="step-pane step-pane-pad">
+        <section className="step-pane step-pane-pad step-preview-pane">
           {review.selected ? (
             <div className="step-preview">
-              <div className="step-preview-meta">
-                <h2 className="step-preview-title">{review.selected.title}</h2>
-                <p className="step-preview-sub">
-                  {review.selected.id} · {review.selected.language.toUpperCase()} · {review.selected.source}
-                </p>
+              <div className="step-preview-head">
+                <div className="step-preview-meta">
+                  <h2 className="step-preview-title" dir="auto">
+                    {review.selected.title}
+                  </h2>
+                  <div className="step-preview-chips">
+                    {review.selected.contractType ? (
+                      <span className="meta-chip">{review.selected.contractType}</span>
+                    ) : null}
+                    <span className="meta-chip">
+                      {review.selected.language === "ar" ? "AR · RTL" : "EN · LTR"}
+                    </span>
+                    <span className="meta-chip">{review.selected.source}</span>
+                    <span className="step-preview-id">{review.selected.id}</span>
+                  </div>
+                </div>
               </div>
-              <pre className="contract-body step-preview-body">
+              <pre
+                className="contract-body step-preview-body"
+                dir={review.selected.language === "ar" ? "rtl" : "ltr"}
+                lang={review.selected.language}
+              >
                 {review.selected.text.slice(0, 2400)}
                 {review.selected.text.length > 2400 ? "…" : ""}
               </pre>
@@ -66,6 +82,9 @@ export function SelectPage() {
             </div>
           ) : (
             <div className="step-empty">
+              <span className="step-empty-icon" aria-hidden="true">
+                <FileTextIcon size={22} />
+              </span>
               <p className="step-empty-kicker">{t.explorer}</p>
               <p className="step-empty-title">{t.stepSelectEmptyTitle}</p>
               <p className="step-empty-body">{t.stepSelectEmptyBody}</p>
