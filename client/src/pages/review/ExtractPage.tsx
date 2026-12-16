@@ -7,7 +7,7 @@ import { AgentStepper } from "../../components/AgentStepper";
 import { ClauseReviewTable } from "../../components/ClauseReviewTable";
 import { DocumentNavigator } from "../../components/DocumentNavigator";
 import { StepPageHeader } from "../../components/StepPageHeader";
-import { btnDisabled, secondaryBtn } from "../../components/ui";
+import { accentBtn, btnDisabled, secondaryBtn } from "../../components/ui";
 
 export function ExtractPage() {
   const { locale } = useLocale();
@@ -39,7 +39,7 @@ export function ExtractPage() {
               onClick={(e) => {
                 if (!canContinue) e.preventDefault();
               }}
-              className={`${secondaryBtn} ${canContinue ? "" : btnDisabled}`}
+              className={`${accentBtn} ${canContinue ? "" : btnDisabled}`}
             >
               {t.stepContinue}
             </Link>

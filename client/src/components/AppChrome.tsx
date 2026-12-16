@@ -75,7 +75,13 @@ export function AppChrome({ trailing }: { trailing?: ReactNode }) {
             <Link to="/settings" className="ws-auth-name ws-auth-name-link" title={auth.user.email}>
               {auth.user.displayName}
             </Link>
-            <span className="ws-auth-role">{auth.user.role}</span>
+            <span className="ws-auth-role">
+              {auth.user.role === "admin"
+                ? t.authRoleAdmin
+                : auth.user.role === "counsel"
+                  ? t.authRoleCounsel
+                  : t.authRoleAnalyst}
+            </span>
             <button
               type="button"
               className={headerGhostBtn}

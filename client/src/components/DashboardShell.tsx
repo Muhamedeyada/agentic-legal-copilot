@@ -76,7 +76,11 @@ export function DashboardShell() {
               <div className="dash-user">
                 <p className="dash-user-name">{auth.user?.displayName}</p>
                 <p className="dash-user-meta">
-                  {auth.user?.role === "counsel" ? t.authRoleCounsel : t.authRoleAnalyst}
+                  {auth.user?.role === "admin"
+                    ? t.authRoleAdmin
+                    : auth.user?.role === "counsel"
+                      ? t.authRoleCounsel
+                      : t.authRoleAnalyst}
                 </p>
               </div>
               <button
