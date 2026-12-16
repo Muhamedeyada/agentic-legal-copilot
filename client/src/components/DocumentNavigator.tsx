@@ -2,6 +2,7 @@ import { useMemo, useState, type DragEvent } from "react";
 import type { ContractRecord, ContractSummary, ExtractedClause, RiskFinding, RiskSeverity } from "../api/types";
 import type { copy, UiLocale } from "../copy";
 import { useCitationFocus } from "../citation-focus";
+import { CheckIcon, FileTextIcon, FolderIcon, UploadCloudIcon } from "./Icons";
 import { focusRing, severityBadge, severityRank, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
@@ -12,7 +13,7 @@ const dotClass: Record<RiskSeverity, string> = {
   critical: "bg-red-500",
   high: "bg-amber-500",
   medium: "bg-blue-500",
-  low: "bg-slate-300 dark:bg-slate-600",
+  low: "bg-slate-400 dark:bg-slate-500",
 };
 
 export function worstSeverity(findings: readonly RiskFinding[]): RiskSeverity | null {
@@ -76,8 +77,9 @@ export function DocumentNavigator({
       <div className="doc-nav-head">
         <div className="doc-nav-head-row">
           <h2 className="doc-nav-title">
-            <i className="fa fa-folder-open-o" aria-hidden="true" />
-            {t.explorer}
+            <FolderIcon size={15} className="doc-nav-title-icon" />
+            <span>{t.explorer}</span>
+            {items.length > 0 ? <span className="doc-nav-count">{items.length}</span> : null}
           </h2>
           {variant === "navigator" && selected ? (
             <button type="button" className="doc-nav-toggle" onClick={() => setListOpen((v) => !v)}>
@@ -96,14 +98,14 @@ export function DocumentNavigator({
               <span className="meta-chip">{selected.language === "ar" ? "AR · RTL" : "EN · LTR"}</span>
               {selected.source === "upload" ? <span className="meta-chip">{t.uploaded}</span> : null}
               {worst ? (
-                <span className={`type-caption inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-bold uppercase ${severityBadge[worst]}`}>
+                <span className={`type-caption inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold uppercase ${severityBadge[worst]}`}>
                   {t.severity[worst]}
                   <span className="tabular-nums opacity-80">
                     · {findings.filter((f) => f.severity === worst).length}
                   </span>
                 </span>
               ) : selected.highRisk ? (
-                <span className={`type-caption inline-flex rounded-sm px-2 py-0.5 font-bold uppercase ${tone.danger.box} ${tone.danger.text}`}>
+                <span className={`type-caption inline-flex rounded-full px-2.5 py-0.5 font-bold uppercase ${tone.danger.box} ${tone.danger.text}`}>
                   {t.highRisk}
                 </span>
               ) : null}
@@ -117,7 +119,7 @@ export function DocumentNavigator({
           {loadingList ? (
             <div className="doc-nav-skeleton">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="skeleton h-14 w-full" />
+                <div key={i} className="skeleton h-14 w-full rounded-xl" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -153,7 +155,7 @@ export function DocumentNavigator({
             <p className="doc-clause-head">
               <span>{t.clauseIndex}</span>
               {clauses.length > 0 ? (
-                <span className="tabular-nums">
+                <span className="doc-clause-count tabular-nums">
                   {clauses.length} {t.clausesUnit}
                 </span>
               ) : null}
@@ -161,7 +163,7 @@ export function DocumentNavigator({
             {loadingClauses ? (
               <div className="doc-nav-skeleton px-3">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="skeleton h-7 w-full" />
+                  <div key={i} className="skeleton h-8 w-full rounded-lg" />
                 ))}
               </div>
             ) : clauses.length === 0 ? (
@@ -196,9 +198,9 @@ export function DocumentNavigator({
 
           {omissions.length > 0 ? (
             <div className="px-3 pb-3">
-              <div className={`rounded-sm p-2.5 ${tone.danger.box}`} role="note">
+              <div className={`rounded-xl p-3 ${tone.danger.box}`} role="note">
                 <p className={`type-kicker ${tone.danger.text}`}>{t.filterMissing}</p>
-                <ul className="mt-1.5 space-y-0.5">
+                <ul className="mt-1.5 space-y-1">
                   {omissions.map((f) => (
                     <li key={f.id} className={`type-label ${tone.danger.text}`}>
                       {t.category[f.category]}
@@ -246,19 +248,23 @@ function ContractGroup({
                 onClick={() => onSelect(c.id)}
               >
                 <span className="doc-contract-icon" aria-hidden="true">
-                  <i className={`fa ${c.source === "upload" ? "fa-upload" : "fa-file-text-o"}`} />
+                  {c.source === "upload" ? <UploadCloudIcon size={16} /> : <FileTextIcon size={16} />}
                 </span>
                 <span className="doc-contract-body">
                   <span className="doc-contract-title" dir="auto">
                     {c.title}
                   </span>
                   <span className="doc-contract-meta">
-                    <span>{c.language.toUpperCase()}</span>
-                    {c.contractType ? <span>{c.contractType}</span> : null}
+                    <span className="doc-contract-pill">{c.language.toUpperCase()}</span>
+                    {c.contractType ? <span className="doc-contract-pill">{c.contractType}</span> : null}
                     {c.highRisk ? <span className="doc-contract-risk">{highRiskLabel}</span> : null}
                   </span>
                 </span>
-                {active ? <i className="fa fa-check doc-contract-check" aria-hidden="true" /> : null}
+                {active ? (
+                  <span className="doc-contract-check" aria-hidden="true">
+                    <CheckIcon size={15} />
+                  </span>
+                ) : null}
               </button>
             </li>
           );
@@ -297,7 +303,7 @@ function UploadDropzone({ t, onUpload }: { t: T; onUpload: (file: File) => void 
   return (
     <>
       <label
-        className="dropzone block has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color-mix(in_oklab,var(--color-forest)_55%,transparent)]"
+        className="dropzone block has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color-mix(in_oklab,var(--accent)_55%,transparent)]"
         data-drag={dragging}
         onDragEnter={onDragOver}
         onDragOver={onDragOver}
@@ -306,7 +312,9 @@ function UploadDropzone({ t, onUpload }: { t: T; onUpload: (file: File) => void 
         }}
         onDrop={onDrop}
       >
-        <i className="fa fa-cloud-upload dropzone-icon" aria-hidden="true" />
+        <span className="dropzone-icon-wrap" aria-hidden="true">
+          <UploadCloudIcon size={18} />
+        </span>
         <p className="type-label text-ink">{t.upload}</p>
         <p className="type-caption mt-0.5 text-muted">{t.dropHint}</p>
         <input

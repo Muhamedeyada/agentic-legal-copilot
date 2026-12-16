@@ -236,3 +236,21 @@ export function SparklesIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function FolderIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z" />
+    </Icon>
+  );
+}
+
+export function UploadCloudIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 13v8" />
+      <path d="m8.5 16.5 3.5-3.5 3.5 3.5" />
+      <path d="M20 16.5a4.5 4.5 0 0 0-1.4-8.77A6 6 0 0 0 7 9.1 4 4 0 0 0 4.5 16.5" />
+    </Icon>
+  );
+}
