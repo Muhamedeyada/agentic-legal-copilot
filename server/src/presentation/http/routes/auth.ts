@@ -17,9 +17,11 @@ function isRole(value: unknown): value is UserRole {
   return value === "analyst" || value === "counsel" || value === "admin";
 }
 
-function sessionBody(session: AuthSession) {
+function sessionBody(session: AuthSession & { refreshToken?: string; expiresAt?: number }) {
   return {
     token: session.token,
+    ...(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
+    ...(typeof session.expiresAt === "number" ? { expiresAt: session.expiresAt } : {}),
     user: session.user,
     permissions: permissionsFor(session.user.role),
   };
@@ -75,6 +77,8 @@ export function authRouter(
         const created = await auth.registerSupabaseUser(input);
         res.status(201).json({
           ...(created.token ? { token: created.token } : {}),
+          ...(created.refreshToken ? { refreshToken: created.refreshToken } : {}),
+          ...(typeof created.expiresAt === "number" ? { expiresAt: created.expiresAt } : {}),
           user: created.user,
           permissions: permissionsFor(created.user.role),
         });
@@ -129,6 +133,41 @@ export function authRouter(
       }
       throw err;
     }
+  });
+
+  router.post("/refresh", async (req, res) => {
+    const body = req.body as { refreshToken?: unknown; token?: unknown };
+    if (auth.provider === "supabase" && auth.refreshSupabaseSession) {
+      const refreshToken = typeof body.refreshToken === "string" ? body.refreshToken.trim() : "";
+      if (!refreshToken) {
+        res.status(400).json({ error: "VALIDATION_ERROR", message: "Refresh token is required." });
+        return;
+      }
+      const refreshed = await auth.refreshSupabaseSession(refreshToken);
+      if (!refreshed) {
+        res.status(401).json({ error: "UNAUTHENTICATED", message: "Session expired. Please sign in again." });
+        return;
+      }
+      res.status(200).json(sessionBody(refreshed));
+      return;
+    }
+
+    if (auth.refreshLocalSession) {
+      const current = bearerToken(req) ?? (typeof body.token === "string" ? body.token.trim() : "");
+      if (!current) {
+        res.status(401).json({ error: "UNAUTHENTICATED", message: "Bearer token is required." });
+        return;
+      }
+      const refreshed = await auth.refreshLocalSession(current);
+      if (!refreshed) {
+        res.status(401).json({ error: "UNAUTHENTICATED", message: "Session expired. Please sign in again." });
+        return;
+      }
+      res.status(200).json(sessionBody(refreshed));
+      return;
+    }
+
+    res.status(400).json({ error: "REFRESH_UNSUPPORTED", message: "Session refresh is not configured." });
   });
 
   router.get("/me", requireAuth, async (req, res) => {

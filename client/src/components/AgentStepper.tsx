@@ -1,6 +1,17 @@
 import type { LiveProgress } from "../hooks/useWorkflowStream";
 import type { copy, UiLocale } from "../copy";
-import { BookOpenIcon, CheckIcon, FileTextIcon, LayersIcon, ScaleIcon, ShieldCheckIcon, SparklesIcon } from "./Icons";
+import {
+  BookOpenIcon,
+  CheckIcon,
+  FileTextIcon,
+  LayersIcon,
+  PlayIcon,
+  ScaleIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  XIcon,
+} from "./Icons";
+import { accentBtn, secondaryBtn } from "./ui";
 
 type T = (typeof copy)[UiLocale];
 
@@ -44,13 +55,21 @@ function stepTone(status: string): StepTone {
 export function AgentStepper({
   t,
   progress,
-  lastEvent,
   tokens = 0,
+  busy = false,
+  canRun = false,
+  canCancel = false,
+  onRun,
+  onCancel,
 }: {
   t: T;
   progress: LiveProgress;
-  lastEvent: string | null;
   tokens?: number;
+  busy?: boolean;
+  canRun?: boolean;
+  canCancel?: boolean;
+  onRun?: () => void;
+  onCancel?: () => void;
 }) {
   const streaming = progress.extract === "active" || progress.risk === "active" || progress.memo === "active";
 
@@ -62,12 +81,28 @@ export function AgentStepper({
           {t.pipeline}
         </h2>
         <div className="agent-stepper-meta">
-          {lastEvent ? <span className="agent-stepper-event">{lastEvent}</span> : null}
           {tokens > 0 ? (
             <span className="token-pill" title={t.tokens}>
               <SparklesIcon size={12} />
               {tokens.toLocaleString()} {t.tokens}
             </span>
+          ) : null}
+          {canCancel && onCancel ? (
+            <button type="button" className={`${secondaryBtn} agent-stepper-btn`} onClick={onCancel}>
+              <XIcon size={14} />
+              <span>{t.cancel}</span>
+            </button>
+          ) : null}
+          {onRun ? (
+            <button
+              type="button"
+              disabled={!canRun || busy || streaming}
+              className={`${accentBtn} agent-stepper-btn`}
+              onClick={onRun}
+            >
+              <PlayIcon size={12} className="rtl-flip" />
+              <span>{busy || streaming ? t.running : t.runReview}</span>
+            </button>
           ) : null}
         </div>
       </div>

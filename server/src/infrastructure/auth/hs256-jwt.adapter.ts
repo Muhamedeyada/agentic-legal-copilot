@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { AuthTokenClaims, AuthTokenPort } from "../../domain/ports/auth-token.port.js";
 import type { UserRole } from "../../domain/entities/user.js";
 
-const DEFAULT_TTL_SECONDS = 60 * 60 * 12;
+const DEFAULT_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function b64url(input: string | Buffer): string {
   return Buffer.from(input)

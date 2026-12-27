@@ -116,12 +116,19 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
     return error || !data ? undefined : mapProfile(data as ProfileRow);
   }
 
-  async signIn(email: string, password: string): Promise<{ token: string; user: PublicUser } | null> {
+  async signIn(email: string, password: string): Promise<{
+    token: string;
+    refreshToken?: string;
+    expiresAt?: number;
+    user: PublicUser;
+  } | null> {
     const { data, error } = await this.publicClient.auth.signInWithPassword({ email, password });
     if (error || !data.session?.access_token || !data.user) {
       return null;
     }
     const token = data.session.access_token;
+    const refreshToken = data.session.refresh_token;
+    const expiresAt = data.session.expires_at;
     const profile = await this.getProfile(data.user.id, token);
     const resolvedEmail = profile?.email ?? data.user.email ?? email;
     const metaName =
@@ -130,6 +137,44 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
         : "";
     return {
       token,
+      ...(refreshToken ? { refreshToken } : {}),
+      ...(typeof expiresAt === "number" ? { expiresAt } : {}),
+      user: profile ?? {
+        id: data.user.id,
+        email: resolvedEmail,
+        displayName: metaName || resolvedEmail.split("@")[0] || "User",
+        role: "analyst",
+      },
+    };
+  }
+
+  async refreshSession(refreshToken: string): Promise<{
+    token: string;
+    refreshToken?: string;
+    expiresAt?: number;
+    user: PublicUser;
+  } | null> {
+    const clean = refreshToken.trim();
+    if (!clean) {
+      return null;
+    }
+    const { data, error } = await this.publicClient.auth.refreshSession({ refresh_token: clean });
+    if (error || !data.session?.access_token || !data.user) {
+      return null;
+    }
+    const token = data.session.access_token;
+    const nextRefresh = data.session.refresh_token;
+    const expiresAt = data.session.expires_at;
+    const profile = await this.getProfile(data.user.id, token);
+    const resolvedEmail = profile?.email ?? data.user.email ?? "";
+    const metaName =
+      typeof data.user.user_metadata?.display_name === "string"
+        ? data.user.user_metadata.display_name.trim()
+        : "";
+    return {
+      token,
+      ...(nextRefresh ? { refreshToken: nextRefresh } : {}),
+      ...(typeof expiresAt === "number" ? { expiresAt } : {}),
       user: profile ?? {
         id: data.user.id,
         email: resolvedEmail,
@@ -144,7 +189,7 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
     password: string;
     displayName: string;
     role: UserRole;
-  }): Promise<{ user: PublicUser; token?: string }> {
+  }): Promise<{ user: PublicUser; token?: string; refreshToken?: string; expiresAt?: number }> {
     const admin = this.requireAdmin();
     const { data, error } = await admin.auth.admin.createUser({
       email: input.email,
@@ -193,6 +238,8 @@ export class SupabaseAuthAdapter implements AuthTokenPort {
     return {
       user,
       ...(signedIn?.token ? { token: signedIn.token } : {}),
+      ...(signedIn?.refreshToken ? { refreshToken: signedIn.refreshToken } : {}),
+      ...(typeof signedIn?.expiresAt === "number" ? { expiresAt: signedIn.expiresAt } : {}),
     };
   }
 

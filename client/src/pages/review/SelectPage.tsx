@@ -1,16 +1,23 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { copy } from "../../copy";
 import { useLocale } from "../../locale";
 import { useReview } from "../../context/ReviewContext";
 import { DocumentNavigator } from "../../components/DocumentNavigator";
 import { StepPageHeader } from "../../components/StepPageHeader";
-import { FileTextIcon } from "../../components/Icons";
-import { accentBtn, btnDisabled } from "../../components/ui";
+import { FileTextIcon, PlayIcon } from "../../components/Icons";
+import { accentBtn, btnDisabled, secondaryBtn } from "../../components/ui";
 
 export function SelectPage() {
   const { locale } = useLocale();
   const t = copy[locale];
   const review = useReview();
+  const navigate = useNavigate();
+
+  function startAndOpenReview(): void {
+    if (!review.selected || review.busy) return;
+    void review.handleRun();
+    navigate("/review/extract");
+  }
 
   return (
     <div className="step-page">
@@ -28,7 +35,7 @@ export function SelectPage() {
             onClick={(e) => {
               if (!review.selected) e.preventDefault();
             }}
-            className={`${accentBtn} ${review.selected ? "" : btnDisabled}`}
+            className={`${secondaryBtn} ${review.selected ? "" : btnDisabled}`}
           >
             {t.stepContinue}
           </Link>
@@ -69,6 +76,15 @@ export function SelectPage() {
                     <span className="step-preview-id">{review.selected.id}</span>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  disabled={review.busy}
+                  className={`${accentBtn} step-preview-run`}
+                  onClick={startAndOpenReview}
+                >
+                  <PlayIcon size={12} className="rtl-flip" />
+                  <span>{review.busy ? t.running : t.runReview}</span>
+                </button>
               </div>
               <pre
                 className="contract-body step-preview-body"
