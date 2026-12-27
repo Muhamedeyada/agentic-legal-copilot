@@ -57,8 +57,20 @@ export interface AuthServices {
     displayName: string;
     role?: SignupRole;
     counselInviteCode?: string;
-  }): Promise<{ user: PublicUser; token?: string }>;
-  loginSupabaseUser?(email: string, password: string): Promise<{ token: string; user: PublicUser }>;
+  }): Promise<{ user: PublicUser; token?: string; refreshToken?: string; expiresAt?: number }>;
+  loginSupabaseUser?(email: string, password: string): Promise<{
+    token: string;
+    refreshToken?: string;
+    expiresAt?: number;
+    user: PublicUser;
+  }>;
+  refreshSupabaseSession?(refreshToken: string): Promise<{
+    token: string;
+    refreshToken?: string;
+    expiresAt?: number;
+    user: PublicUser;
+  } | null>;
+  refreshLocalSession?(token: string): Promise<{ token: string; user: PublicUser } | null>;
   redeemCounselCode(
     userId: string,
     code: string,
@@ -197,7 +209,7 @@ function createStores(config: AppConfig): Stores {
 
 function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices {
   const passwords = new ScryptPasswordHasher();
-  const localTokens = new Hs256JwtAdapter(config.jwtSecret);
+  const localTokens = new Hs256JwtAdapter(config.jwtSecret, config.authSessionTtlSeconds);
   const register = new RegisterUserUseCase(users, passwords, localTokens, config.counselInviteCode);
   const login = new LoginUserUseCase(users, passwords, localTokens);
   const inviteCode = config.counselInviteCode.trim();
@@ -252,6 +264,7 @@ function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices 
         }
         return signedIn;
       },
+      refreshSupabaseSession: (refreshToken) => supabase.refreshSession(refreshToken),
       redeemCounselCode: async (userId, code, accessToken) => {
         if (!secretMatches(code.trim(), inviteCode)) {
           throw new AuthInviteCodeError();
@@ -308,6 +321,24 @@ function createAuth(users: UserRepositoryPort, config: AppConfig): AuthServices 
     setUserRole: async (userId, role) => {
       const updated = await users.updateRole(userId, role);
       return updated ? toPublicUser(updated) : undefined;
+    },
+    refreshLocalSession: async (token) => {
+      const claims = localTokens.verify(token);
+      if (!claims) {
+        return null;
+      }
+      const existing = await users.findById(claims.userId);
+      if (!existing) {
+        return null;
+      }
+      const publicUser = toPublicUser(existing);
+      const nextToken = localTokens.issue({
+        userId: publicUser.id,
+        email: publicUser.email,
+        displayName: publicUser.displayName,
+        role: publicUser.role,
+      });
+      return { token: nextToken, user: publicUser };
     },
   };
 }

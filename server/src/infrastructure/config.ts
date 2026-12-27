@@ -24,6 +24,7 @@ export interface AppConfig {
   readonly analystToken: string;
   readonly counselToken: string;
   readonly jwtSecret: string;
+  readonly authSessionTtlSeconds: number;
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
   readonly supabaseServiceRoleKey: string;
@@ -90,6 +91,9 @@ export function loadConfig(): AppConfig {
   const jwtSecret = supabaseEnabled
     ? (process.env.JWT_SECRET?.trim() || "supabase-managed-jwt")
     : authToken("JWT_SECRET", "dev-jwt-secret-change-me", nodeEnv);
+  const rawSessionTtl = Number(env("AUTH_SESSION_TTL_SECONDS", String(60 * 60 * 24 * 30)));
+  const authSessionTtlSeconds =
+    Number.isFinite(rawSessionTtl) && rawSessionTtl >= 300 ? Math.floor(rawSessionTtl) : 60 * 60 * 24 * 30;
   const defaultDatabaseUrl =
     nodeEnv === "test" ? ":memory:" : isServerless ? "/tmp/app.db" : "";
   const defaultPersistence =
@@ -128,6 +132,7 @@ export function loadConfig(): AppConfig {
     analystToken,
     counselToken,
     jwtSecret,
+    authSessionTtlSeconds,
     supabaseUrl: nodeEnv === "test" ? "" : supabaseUrl,
     supabaseAnonKey: nodeEnv === "test" ? "" : supabaseAnonKey,
     supabaseServiceRoleKey: nodeEnv === "test" ? "" : supabaseServiceRoleKey,

@@ -11,7 +11,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { Toast } from "./Toast";
 import { BrandMark } from "./BrandMark";
 import { AskBotFab } from "./AskBotFab";
-import { accentBtn, ghostBtn, pressable, secondaryBtn } from "./ui";
+import { ghostBtn, pressable } from "./ui";
 
 export function DashboardShell() {
   const { locale, setLocale } = useLocale();
@@ -135,19 +135,6 @@ export function DashboardShell() {
                   ))}
                 </div>
                 <ThemeToggle toDarkLabel={t.themeToDark} toLightLabel={t.themeToLight} />
-                <button
-                  type="button"
-                  disabled={!review.selected || review.busy}
-                  className={accentBtn}
-                  onClick={() => void review.handleRun()}
-                >
-                  {review.busy ? t.running : t.runReview}
-                </button>
-                {review.runId && review.streaming ? (
-                  <button type="button" className={secondaryBtn} onClick={() => void review.handleCancel()}>
-                    {t.cancel}
-                  </button>
-                ) : null}
               </div>
             </header>
 

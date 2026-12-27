@@ -21,6 +21,7 @@ function resolveBaseUrl(): string {
 const base = resolveBaseUrl();
 
 const TOKEN_KEY = "alc.auth.token";
+const REFRESH_TOKEN_KEY = "alc.auth.refresh_token";
 
 export function getAccessToken(): string | null {
   try {
@@ -36,6 +37,24 @@ export function setAccessToken(token: string | null): void {
       localStorage.setItem(TOKEN_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {}
+}
+
+export function getRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setRefreshToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(REFRESH_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
     }
   } catch {}
 }

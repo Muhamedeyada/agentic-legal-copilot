@@ -251,6 +251,26 @@ describe("user auth and authorization", () => {
     expect((await jsonReq("/api/auth/login", "POST", { email, password: "wrong-password" })).status).toBe(401);
   });
 
+  it("refreshes a valid session token via POST /api/auth/refresh", async () => {
+    const email = `refresh-${Date.now()}@example.com`;
+    const reg = await jsonReq("/api/auth/register", "POST", {
+      email,
+      password: "password123",
+      displayName: "Refresh User",
+    });
+    expect(reg.status).toBe(201);
+    const created = (await reg.json()) as { token: string; user: { id: string; email: string } };
+
+    const refreshed = await jsonReq("/api/auth/refresh", "POST", {}, created.token);
+    expect(refreshed.status).toBe(200);
+    const body = (await refreshed.json()) as { token: string; user: { id: string; email: string } };
+    expect(body.token.length).toBeGreaterThan(20);
+    expect(body.user.id).toBe(created.user.id);
+
+    const invalid = await jsonReq("/api/auth/refresh", "POST", {}, "invalid.jwt.token");
+    expect(invalid.status).toBe(401);
+  });
+
   it("rejects legacy demo tokens when disabled", async () => {
     const strictConfig = {
       ...loadConfig(),

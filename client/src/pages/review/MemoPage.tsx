@@ -44,7 +44,16 @@ export function MemoPage() {
       />
 
       <div className="step-pipeline">
-        <AgentStepper t={t} progress={review.progress} lastEvent={review.lastEvent} tokens={review.tokens} />
+        <AgentStepper
+          t={t}
+          progress={review.progress}
+          tokens={review.tokens}
+          busy={review.busy}
+          canRun={Boolean(review.selected)}
+          canCancel={Boolean(review.runId && review.streaming)}
+          onRun={() => void review.handleRun()}
+          onCancel={() => void review.handleCancel()}
+        />
       </div>
 
       <div className="step-page-grid step-page-grid-memo">

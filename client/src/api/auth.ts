@@ -19,6 +19,8 @@ export interface AuthPermissions {
 
 export interface AuthSession {
   readonly token: string;
+  readonly refreshToken?: string;
+  readonly expiresAt?: number;
   readonly user: AuthUser;
   readonly permissions?: AuthPermissions;
 }
@@ -53,6 +55,8 @@ async function parseError(res: Response): Promise<AuthApiError> {
 
 export interface RegisterApiResult {
   readonly token?: string;
+  readonly refreshToken?: string;
+  readonly expiresAt?: number;
   readonly user: AuthUser;
   readonly permissions?: AuthPermissions;
 }
@@ -83,6 +87,28 @@ export async function loginAccount(input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  return (await res.json()) as AuthSession;
+}
+
+export async function refreshAccountSession(input: {
+  refreshToken?: string;
+  token?: string;
+}): Promise<AuthSession> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (input.token) {
+    headers.Authorization = `Bearer ${input.token}`;
+  }
+  const res = await fetch(`${base}/api/auth/refresh`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      ...(input.refreshToken ? { refreshToken: input.refreshToken } : {}),
+      ...(input.token ? { token: input.token } : {}),
+    }),
   });
   if (!res.ok) {
     throw await parseError(res);
