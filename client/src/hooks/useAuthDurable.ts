@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { fetchAuthHealth } from "../api/auth";
+import { fetchAuthHealth, type AuthHealth } from "../api/auth";
 
-/** null = still checking; true = SQLite/durable; false = ephemeral demo API */
-export function useAuthDurable(): boolean | null {
-  const [durable, setDurable] = useState<boolean | null>(null);
+export function useAuthHealth(): AuthHealth | null {
+  const [health, setHealth] = useState<AuthHealth | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void fetchAuthHealth().then((health) => {
+    void fetchAuthHealth().then((result) => {
       if (!cancelled) {
-        setDurable(health?.authDurable ?? true);
+        setHealth(result ?? { authDurable: true });
       }
     });
     return () => {
@@ -17,5 +16,10 @@ export function useAuthDurable(): boolean | null {
     };
   }, []);
 
-  return durable;
+  return health;
+}
+
+export function useAuthDurable(): boolean | null {
+  const health = useAuthHealth();
+  return health ? health.authDurable : null;
 }

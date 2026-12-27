@@ -6,7 +6,8 @@ import { highlightPlaybookPhrases, highlightRiskPhrases, type HighlightSpan } fr
 import { buildPlaybookInsert } from "../lib/playbook-insert";
 import { playbookGuidance, playbookText, playbookTitle } from "../lib/playbook";
 import { similarityPercent } from "../lib/token-overlap";
-import { iconBtn, pressable, primaryBtn, severityBadge, tone } from "./ui";
+import { CheckIcon, ScaleIcon, XIcon } from "./Icons";
+import { accentBtn, iconBtn, secondaryBtn, severityBadge, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
 
@@ -105,19 +106,20 @@ export function PlaybookInspector({
         aria-labelledby={titleId}
         className="inspector-sheet"
       >
-        <header className="border-b border-line px-5 py-4">
+        <header className="inspector-head">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="type-kicker text-muted">
-                {t.inspectorKicker}
+              <p className="inspector-kicker">
+                <ScaleIcon size={14} />
+                <span>{t.inspectorKicker}</span>
               </p>
-              <h2 id={titleId} className="type-subtitle mt-1 tracking-tight text-ink">
+              <h2 id={titleId} className="inspector-title">
                 {t.category[finding.category]}
               </h2>
               <p className="type-caption mt-0.5 text-muted">{playbookTitle(finding.category, locale)}</p>
             </div>
             <button ref={closeRef} type="button" className={iconBtn} onClick={onClose} aria-label={t.closeInspector}>
-              ×
+              <XIcon size={16} />
             </button>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -170,20 +172,21 @@ export function PlaybookInspector({
           </div>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+        <footer className="inspector-foot">
           <button
             type="button"
-            className={`rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-body enabled:hover:border-line-strong enabled:hover:bg-surface-sunken ${pressable}`}
+            className={secondaryBtn}
             onClick={() => void onCopy(golden)}
           >
             {t.copyReference}
           </button>
           <button
             type="button"
-            className={primaryBtn}
+            className={accentBtn}
             onClick={apply}
           >
-            {applied ? t.appliedPlaybook : t.applyPlaybook}
+            {applied ? <CheckIcon size={15} /> : null}
+            <span>{applied ? t.appliedPlaybook : t.applyPlaybook}</span>
           </button>
         </footer>
       </aside>

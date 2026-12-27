@@ -15,8 +15,7 @@ export function BrandMark({
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="2" className="brand-mark-plate" />
-      {/* Classical pediment + columns — Digital Law style mark */}
+      <rect width="32" height="32" rx="6" className="brand-mark-plate" />
       <path d="M6.5 13.5 L16 7.5 L25.5 13.5 Z" className="brand-mark-columns" />
       <path d="M7.5 13.5h17" className="brand-mark-base" strokeLinecap="square" />
       <rect x="9.2" y="14.2" width="2.6" height="7.2" className="brand-mark-columns" />

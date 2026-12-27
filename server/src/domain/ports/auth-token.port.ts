@@ -9,5 +9,5 @@ export interface AuthTokenClaims {
 
 export interface AuthTokenPort {
   issue(claims: AuthTokenClaims, expiresInSeconds?: number): string;
-  verify(token: string): AuthTokenClaims | null;
+  verify(token: string): AuthTokenClaims | null | Promise<AuthTokenClaims | null>;
 }

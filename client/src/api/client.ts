@@ -65,17 +65,49 @@ function requireToken(): string {
   return token;
 }
 
-export async function fetchHealth(): Promise<boolean> {
+export interface AiHealth {
+  readonly ok: boolean;
+  readonly llmAdapter?: "mock" | "hosted" | "local";
+  readonly llmLive?: boolean;
+  readonly llmReachable?: boolean;
+  readonly llmModel?: string;
+  readonly llmBaseHost?: string;
+  readonly allowMockLlm?: boolean;
+}
+
+export async function fetchAiHealth(): Promise<AiHealth | null> {
   try {
     const res = await fetch(`${base}/api/health`);
-    if (res.ok) {
-      return true;
+    if (!res.ok) {
+      const fallbackRes = await fetch(`${base}/health`);
+      if (!fallbackRes.ok) return null;
+      return { ok: true };
     }
-    const fallbackRes = await fetch(`${base}/health`);
-    return fallbackRes.ok;
+    const data = (await res.json()) as {
+      llmAdapter?: "mock" | "hosted" | "local";
+      llmLive?: boolean;
+      llmReachable?: boolean;
+      llmModel?: string;
+      llmBaseHost?: string;
+      allowMockLlm?: boolean;
+    };
+    return {
+      ok: true,
+      ...(data.llmAdapter ? { llmAdapter: data.llmAdapter } : {}),
+      ...(typeof data.llmLive === "boolean" ? { llmLive: data.llmLive } : {}),
+      ...(typeof data.llmReachable === "boolean" ? { llmReachable: data.llmReachable } : {}),
+      ...(data.llmModel ? { llmModel: data.llmModel } : {}),
+      ...(data.llmBaseHost ? { llmBaseHost: data.llmBaseHost } : {}),
+      ...(typeof data.allowMockLlm === "boolean" ? { allowMockLlm: data.allowMockLlm } : {}),
+    };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function fetchHealth(): Promise<boolean> {
+  const health = await fetchAiHealth();
+  return Boolean(health?.ok);
 }
 
 export async function listContracts(): Promise<ContractSummary[]> {
@@ -233,27 +265,112 @@ export async function editAndApproveRun(
   return parseJson<WorkflowSnapshot>(res);
 }
 
-export async function askRag(input: {
-  query: string;
-  language?: "ar" | "en";
-  documentId?: string;
-}): Promise<RagAnswer> {
-  const res = await fetch(`${base}/api/chat`, {
+export type AskStreamHandlers = {
+  onStatus?: (phase: "retrieving" | "generating") => void;
+  onToken?: (delta: string) => void;
+};
+
+export async function askRag(
+  input: {
+    query: string;
+    language?: "ar" | "en";
+    documentId?: string;
+    scope?: "contract" | "library";
+  },
+  handlers: AskStreamHandlers = {},
+): Promise<RagAnswer> {
+  const res = await fetch(`${base}/api/chat?stream=1`, {
     method: "POST",
-    headers: jsonHeaders(),
+    headers: {
+      ...jsonHeaders(),
+      Accept: "text/event-stream",
+    },
     body: JSON.stringify(input),
   });
-  const data = await parseJson<RagAnswer & { error?: string }>(res);
-  if (res.status === 404) {
-    return {
-      answer: "",
-      refused: true,
-      reason: data.reason ?? "not_enough_information",
-      citations: data.citations ?? [],
-    };
-  }
+
+  const contentType = res.headers.get("content-type") ?? "";
   if (!res.ok) {
-    throw new Error(data.error ?? "RAG request failed");
+    const data = await parseJson<RagAnswer & { error?: string; reason?: string }>(res).catch(() => null);
+    if (res.status === 404 && data) {
+      return {
+        answer: "",
+        refused: true,
+        reason: data.reason ?? "not_enough_information",
+        citations: data.citations ?? [],
+      };
+    }
+    throw new Error(data?.error ?? "RAG request failed");
   }
-  return data;
+
+  if (!contentType.includes("text/event-stream") || !res.body) {
+    const data = await parseJson<RagAnswer>(res);
+    return data;
+  }
+
+  return readAskSse(res.body, handlers);
+}
+
+async function readAskSse(
+  body: ReadableStream<Uint8Array>,
+  handlers: AskStreamHandlers,
+): Promise<RagAnswer> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult: RagAnswer | null = null;
+  let eventName = "message";
+
+  const handleBlock = (block: string): void => {
+    const lines = block.split(/\r?\n/);
+    let dataLines: string[] = [];
+    eventName = "message";
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const raw = dataLines.join("\n");
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const event = payload as {
+      type?: string;
+      phase?: "retrieving" | "generating";
+      delta?: string;
+      result?: RagAnswer;
+      message?: string;
+    };
+    const type = event.type ?? eventName;
+    if (type === "status" && event.phase) {
+      handlers.onStatus?.(event.phase);
+    } else if (type === "token" && typeof event.delta === "string") {
+      handlers.onToken?.(event.delta);
+    } else if (type === "done" && event.result) {
+      finalResult = event.result;
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() ?? "";
+    for (const block of parts) {
+      if (block.trim()) handleBlock(block);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) handleBlock(buffer);
+
+  if (!finalResult) {
+    throw new Error("RAG stream ended without a result");
+  }
+  return finalResult;
 }

@@ -20,7 +20,8 @@
     "lint": "node scripts/check-boundaries.mjs",
     "test": "npm run test -w server",
     "eval": "npm run eval -w server",
-    "corpus:generate": "npx tsx scripts/generate_corpus.ts"
+    "corpus:generate": "npx tsx scripts/generate_corpus.ts",
+    "auth:set-password": "node scripts/set-password.mjs"
   },
   "engines": {
     "node": ">=20"

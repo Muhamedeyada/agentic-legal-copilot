@@ -79,6 +79,21 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE UNIQUE INDEX users_email ON users (email);
   `,
+  `
+  CREATE TABLE users_v2 (
+    id            TEXT PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name  TEXT NOT NULL,
+    role          TEXT NOT NULL CHECK (role IN ('analyst', 'counsel', 'admin')),
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+  );
+  INSERT INTO users_v2 (id, email, display_name, role, password_hash, created_at)
+  SELECT id, email, display_name, role, password_hash, created_at FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_v2 RENAME TO users;
+  CREATE UNIQUE INDEX users_email ON users (email);
+  `,
 ];
 
 export function openDatabase(path: string): SqliteDatabase {
@@ -89,8 +104,23 @@ export function openDatabase(path: string): SqliteDatabase {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
+  db.pragma("synchronous = NORMAL");
   migrate(db);
   return db;
+}
+
+export function checkpointDatabase(db: SqliteDatabase): void {
+  if (db.name === ":memory:") {
+    return;
+  }
+  db.pragma("wal_checkpoint(TRUNCATE)");
+}
+
+export function closeDatabase(db: SqliteDatabase): void {
+  try {
+    checkpointDatabase(db);
+  } catch {}
+  db.close();
 }
 
 function migrate(db: SqliteDatabase): void {
