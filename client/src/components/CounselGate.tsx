@@ -47,6 +47,15 @@ interface Props {
   approval?: MemoApprovalControls;
 }
 
+function detectMemoDirection(text: string, fallback: UiLocale): { dir: "rtl" | "ltr"; lang: UiLocale } {
+  const ar = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const en = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (ar === 0 && en === 0) {
+    return { dir: fallback === "ar" ? "rtl" : "ltr", lang: fallback };
+  }
+  return ar > en ? { dir: "rtl", lang: "ar" } : { dir: "ltr", lang: "en" };
+}
+
 export function CounselGate({
   t,
   locale,
@@ -114,7 +123,7 @@ export function CounselGate({
   }
 
   const displayBody = draft || memo?.bodyEn || memo?.bodyAr || "";
-  const dir = locale === "ar" ? "rtl" : "ltr";
+  const { dir, lang: memoLang } = detectMemoDirection(displayBody, locale);
   const signerName = counselId || auth.user?.displayName || "";
 
   return (
@@ -219,7 +228,7 @@ export function CounselGate({
               <article
                 className={`memo-sheet ${draftFlash ? "clause-flash" : ""}`}
                 dir={dir}
-                lang={locale}
+                lang={memoLang}
               >
                 <div className="memo-sheet-head">
                   <span className="memo-sheet-meta">
@@ -345,7 +354,7 @@ export function CounselGate({
                       placeholder={memo?.bodyEn ?? memo?.bodyAr ?? ""}
                     />
                   ) : (
-                    <article className="memo-modal-article" dir={dir} lang={locale}>
+                    <article className="memo-modal-article" dir={dir} lang={memoLang}>
                       <FormattedMemo text={displayBody} emptyLabel={t.memoStreaming} />
                     </article>
                   )}

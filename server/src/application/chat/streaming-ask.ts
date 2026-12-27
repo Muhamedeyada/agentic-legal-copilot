@@ -97,8 +97,9 @@ export class StreamingAskUseCase {
   ): Promise<{ text: string }> {
     const excerpts = citations
       .map((c, i) => {
-        const doc = c.source === "contract" ? c.documentId : "playbook";
-        return `[${i + 1}] (${doc} · ${c.locator})\n${c.excerpt}`;
+        const showDoc = c.source === "contract" && !/^upload-[0-9a-f-]{8,}$/i.test(c.documentId);
+        const label = showDoc ? `${c.documentId} · ${c.locator}` : c.locator;
+        return `[${i + 1}] (${label})\n${c.excerpt}`;
       })
       .join("\n\n");
 
