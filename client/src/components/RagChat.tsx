@@ -186,30 +186,34 @@ export function RagChat({
         {!busy && result && !result.refused ? (
           <article className="ask-desk-answer">
             <p className="ask-desk-answer-label">{t.askAnswer}</p>
-            <div className="ask-answer-prose" dir="auto">
+            <div className="ask-answer-prose" dir={detectAnswerDir(result.answer, locale)}>
               <FormattedAnswer text={result.answer} />
             </div>
             {result.citations.length > 0 ? (
               <div className="ask-desk-answer-cites">
-                {result.citations.map((c, i) => (
-                  <CitationBadge
-                    key={c.chunkId}
-                    index={i + 1}
-                    label={
-                      c.source === "contract"
-                        ? `${c.documentId} · ${c.locator || c.chunkId}`
-                        : c.locator || c.chunkId
-                    }
-                    hint={c.excerpt.slice(0, 140)}
-                    target={{
-                      chunkId: c.chunkId,
-                      documentId: c.documentId,
-                      locator: c.locator,
-                      excerpt: c.excerpt,
-                      source: c.source,
-                    }}
-                  />
-                ))}
+                {result.citations.map((c, i) => {
+                  const showDocId =
+                    c.source === "contract" && !/^upload-[0-9a-f-]{8,}$/i.test(c.documentId);
+                  return (
+                    <CitationBadge
+                      key={c.chunkId}
+                      index={i + 1}
+                      label={
+                        showDocId
+                          ? `${c.documentId} · ${c.locator || c.chunkId}`
+                          : c.locator || c.chunkId
+                      }
+                      hint={c.excerpt.slice(0, 140)}
+                      target={{
+                        chunkId: c.chunkId,
+                        documentId: c.documentId,
+                        locator: c.locator,
+                        excerpt: c.excerpt,
+                        source: c.source,
+                      }}
+                    />
+                  );
+                })}
               </div>
             ) : null}
           </article>
@@ -223,6 +227,13 @@ export function RagChat({
       </div>
     </div>
   );
+}
+
+function detectAnswerDir(text: string, fallback: UiLocale): "rtl" | "ltr" {
+  const ar = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const en = (text.match(/[A-Za-z]/g) ?? []).length;
+  if (ar === 0 && en === 0) return fallback === "ar" ? "rtl" : "ltr";
+  return ar >= en ? "rtl" : "ltr";
 }
 
 function renderInline(line: string): ReactNode[] {

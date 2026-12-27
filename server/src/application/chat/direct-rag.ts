@@ -57,6 +57,20 @@ function lexicalScore(query: string, expanded: string, heading: string, blob: st
   return body + titleBoost;
 }
 
+function isUploadUuid(id: string): boolean {
+  return /^upload-[0-9a-f-]{8,}$/i.test(id);
+}
+
+function isArabicText(text: string): boolean {
+  const ar = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const en = (text.match(/[A-Za-z]/g) ?? []).length;
+  return ar > 0 && ar >= en;
+}
+
+function cleanExcerptText(text: string): string {
+  return text.replace(/^#+\s*/gm, "").trim().slice(0, 1400);
+}
+
 function pushContractChunks(doc: ContractRecord, query: string, expanded: string, into: CandidateRow[]): void {
   for (const [index, part] of splitClauses(doc.text).entries()) {
     const rawHeading = part.heading || part.title || doc.title;
@@ -72,7 +86,7 @@ function pushContractChunks(doc: ContractRecord, query: string, expanded: string
         documentId: doc.id,
         source: "contract",
         locator: heading,
-        excerpt: part.text.slice(0, 1400),
+        excerpt: cleanExcerptText(part.text),
         language: part.language === "ar" ? "ar" : "en",
       },
     });
@@ -105,7 +119,7 @@ export class DirectRagUseCase {
       if (!documentId) {
         return refuse("document_required");
       }
-      return this.askScopedContract(query, documentId, topK);
+      return this.askScopedContract(query, documentId, input.language, topK);
     }
 
     return this.askLibrary(query, input.language, topK);
@@ -114,6 +128,7 @@ export class DirectRagUseCase {
   private async askScopedContract(
     query: string,
     documentId: string,
+    language: "ar" | "en" | undefined,
     topK: number,
   ): Promise<RagAnswer> {
     const doc = await this.catalog.get(documentId);
@@ -134,11 +149,14 @@ export class DirectRagUseCase {
       return { ...refuse("not_enough_information", ranked), scope: "contract" };
     }
 
+    const ar = isArabicText(query) || (!query.match(/[A-Za-z]/) && language === "ar");
+    const docName = isUploadUuid(doc.id) ? doc.title : `${doc.title} (${doc.id})`;
+    const header = ar
+      ? `النتائج المطابقة داخل العقد «${docName}» (${ranked.length} بنود داعمة):`
+      : `Supporting clauses from "${docName}" (${ranked.length} excerpts):`;
+
     return {
-      answer: formatAnswer(
-        `Scoped to opened contract ${documentId} only. Retrieved ${ranked.length} supporting chunk(s).`,
-        ranked,
-      ),
+      answer: formatAnswer(header, ranked, ar, true),
       refused: false,
       citations: ranked,
       scope: "contract",
@@ -152,12 +170,14 @@ export class DirectRagUseCase {
   ): Promise<RagAnswer> {
     const expanded = expandBilingualQuery(query);
     const candidates: CandidateRow[] = [];
+    const docTitles = new Map<string, string>();
     const summaries = await this.catalog.list();
     const limited = summaries.slice(0, MAX_LIBRARY_DOCS);
 
     for (const summary of limited) {
       const doc = await this.catalog.get(summary.id);
       if (doc) {
+        docTitles.set(doc.id, doc.title);
         pushContractChunks(doc, query, expanded, candidates);
       }
     }
@@ -175,7 +195,7 @@ export class DirectRagUseCase {
           documentId: clause.id,
           source: "playbook",
           locator: clause.title,
-          excerpt: clause.text.slice(0, 1400),
+          excerpt: cleanExcerptText(clause.text),
           language: clause.language,
         },
       });
@@ -192,14 +212,13 @@ export class DirectRagUseCase {
       return { ...refuse("not_enough_information", ranked), scope: "library" };
     }
 
-    const contractHits = new Set(ranked.filter((c) => c.source === "contract").map((c) => c.documentId));
+    const ar = isArabicText(query) || (!query.match(/[A-Za-z]/) && language === "ar");
+    const header = ar
+      ? `النتائج المطابقة في مكتبة العقود (${ranked.length} نصوص داعمة):`
+      : `Supporting excerpts from your contract library (${ranked.length} excerpts):`;
+
     return {
-      answer: formatAnswer(
-        `Library search across ${limited.length} contract(s)` +
-          (contractHits.size ? ` · hits in ${contractHits.size} file(s)` : "") +
-          `. Retrieved ${ranked.length} supporting chunk(s).`,
-        ranked,
-      ),
+      answer: formatAnswer(header, ranked, ar, false, docTitles),
       refused: false,
       citations: ranked,
       scope: "library",
@@ -227,15 +246,25 @@ export class DirectRagUseCase {
   }
 }
 
-function formatAnswer(header: string, ranked: readonly RagCitation[]): string {
-  const lines = ranked.map((c, i) => {
-    const docLabel = c.source === "contract" ? c.documentId : "playbook";
-    return `${i + 1}. [${docLabel} · ${c.locator}] ${c.excerpt}`;
+function formatAnswer(
+  header: string,
+  ranked: readonly RagCitation[],
+  arabic: boolean,
+  singleContract: boolean,
+  docTitles?: ReadonlyMap<string, string>,
+): string {
+  const lines = ranked.map((c) => {
+    const title =
+      c.source === "playbook"
+        ? arabic
+          ? `${c.locator} (دليل المراجعة)`
+          : `${c.locator} (Playbook)`
+        : singleContract
+          ? c.locator
+          : `${docTitles?.get(c.documentId) ?? (isUploadUuid(c.documentId) ? "" : c.documentId)}${
+              docTitles?.get(c.documentId) || !isUploadUuid(c.documentId) ? " · " : ""
+            }${c.locator}`;
+    return `- **${title}:** ${c.excerpt}`;
   });
-  return [
-    header,
-    "Use the citations; do not treat this as legal advice.",
-    "",
-    lines.join("\n\n"),
-  ].join("\n");
+  return [header, "", lines.join("\n")].join("\n");
 }
