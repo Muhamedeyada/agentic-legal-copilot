@@ -15,12 +15,12 @@ import {
   CheckIcon,
   DownloadIcon,
   EditIcon,
+  LockIcon,
   MaximizeIcon,
-  PrinterIcon,
   ShieldCheckIcon,
   XIcon,
 } from "./Icons";
-import { approveTone, approvedBadge, ghostBtn, primaryTone, tone } from "./ui";
+import { accentBtn, approveTone, approvedBadge, ghostBtn, primaryTone, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
 type ViewMode = "read" | "edit";
@@ -106,13 +106,6 @@ export function CounselGate({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalOpen]);
 
-  function printPdf(): void {
-    if (!snapshot || !memo) {
-      return;
-    }
-    printMemoAsPdf(buildMemoPdfTitle(contractTitle, approved));
-  }
-
   function exportMemo(): void {
     if (!snapshot || !memo || !memo.approvedByCounsel) {
       return;
@@ -174,13 +167,14 @@ export function CounselGate({
 
             <CopyButton text={displayBody} label={t.copyMemo} copiedLabel={t.copied} />
 
-            <button type="button" disabled={!memo} className={ghostBtn} onClick={printPdf}>
-              <PrinterIcon size={14} />
-              <span>{t.printPdf}</span>
-            </button>
-
-            <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
-              <DownloadIcon size={14} />
+            <button
+              type="button"
+              disabled={!approved}
+              title={!approved ? t.gateLocked : undefined}
+              className={approved ? accentBtn : ghostBtn}
+              onClick={exportMemo}
+            >
+              {approved ? <DownloadIcon size={14} /> : <LockIcon size={14} />}
               <span>{t.exportMemo}</span>
             </button>
           </div>
@@ -317,13 +311,14 @@ export function CounselGate({
 
                     <CopyButton text={displayBody} label={t.copyMemo} copiedLabel={t.copied} />
 
-                    <button type="button" disabled={!memo} className={ghostBtn} onClick={printPdf}>
-                      <PrinterIcon size={14} />
-                      <span>{t.printPdf}</span>
-                    </button>
-
-                    <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
-                      <DownloadIcon size={14} />
+                    <button
+                      type="button"
+                      disabled={!approved}
+                      title={!approved ? t.gateLocked : undefined}
+                      className={approved ? accentBtn : ghostBtn}
+                      onClick={exportMemo}
+                    >
+                      {approved ? <DownloadIcon size={14} /> : <LockIcon size={14} />}
                       <span>{t.exportMemo}</span>
                     </button>
 
