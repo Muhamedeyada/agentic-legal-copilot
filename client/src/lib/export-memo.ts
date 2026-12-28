@@ -1,58 +1,37 @@
-import type { ReviewMemo, WorkflowSnapshot } from "../api/types";
-
-export function buildMemoMarkdown(input: {
-  snapshot: WorkflowSnapshot;
-  memo: ReviewMemo;
-  contractTitle: string;
-  counselId: string;
-  exportedAt: string;
-}): string {
-  const { snapshot, memo, contractTitle, counselId, exportedAt } = input;
-  const cites = memo.citations
-    .map(
-      (c) =>
-        `- \`${c.id}\` · ${c.source} · ${c.locator} · ${c.language}${c.isTranslation ? " · translation" : ""}\n  ${c.excerpt}`,
-    )
-    .join("\n");
-  return [
-    "# Counsel-approved review memo",
-    "",
-    "| Field | Value |",
-    "| --- | --- |",
-    `| Product | D1T1 Agentic Legal Copilot |`,
-    `| Contract | ${contractTitle} (\`${snapshot.contractId}\`) |`,
-    `| Run | \`${snapshot.runId}\` |`,
-    `| State | ${snapshot.state} |`,
-    `| Language | ${memo.language} |`,
-    `| Counsel | ${counselId} |`,
-    `| Approved | ${memo.approvedByCounsel ? "yes" : "no"} |`,
-    `| Run created | ${snapshot.createdAt} |`,
-    `| Run updated | ${snapshot.updatedAt} |`,
-    `| Exported | ${exportedAt} |`,
-    "",
-    "> Assistive draft. Not legal advice. Issued only after Counsel approval.",
-    "",
-    "## English",
-    "",
-    memo.bodyEn?.trim() || "_(no English body)_",
-    "",
-    "## العربية",
-    "",
-    memo.bodyAr?.trim() || "_(لا يوجد نص عربي)_",
-    "",
-    "## Citations",
-    "",
-    cites || "_(none)_",
-    "",
-  ].join("\n");
+export function cleanContractDisplayName(title: string): string {
+  return title.replace(/\.(pdf|docx|txt|md|markdown)$/i, "").trim() || "Legal-Contract";
 }
 
-export function downloadTextFile(filename: string, contents: string): void {
-  const blob = new Blob([contents], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+export function buildMemoPdfTitle(contractTitle: string, approved: boolean): string {
+  const base = cleanContractDisplayName(contractTitle)
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 64);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const label = approved ? "Approved-Legal-Memo" : "Draft-Legal-Memo";
+  return `${base || "Contract"}-${label}-${stamp}`;
+}
+
+export function printMemoAsPdf(documentTitle: string): void {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+  const previousTitle = document.title;
+  document.title = documentTitle;
+
+  let restored = false;
+  const restore = (): void => {
+    if (restored) return;
+    restored = true;
+    document.title = previousTitle;
+    window.removeEventListener("afterprint", restore);
+  };
+
+  window.addEventListener("afterprint", restore);
+  window.setTimeout(() => {
+    window.print();
+    window.setTimeout(restore, 1500);
+  }, 40);
 }

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { LiveMemo, ReviewMemo, RiskFinding, WorkflowSnapshot } from "../api/types";
 import type { copy, UiLocale } from "../copy";
 import { useAuth } from "../context/AuthContext";
-import { buildMemoMarkdown, downloadTextFile } from "../lib/export-memo";
+import { buildMemoPdfTitle, printMemoAsPdf } from "../lib/export-memo";
 import { mergeMemoWithInserts } from "../lib/playbook-insert";
 import { canDecideMemo } from "../lib/roles";
 import { CopyButton } from "./CopyButton";
@@ -15,12 +15,12 @@ import {
   CheckIcon,
   DownloadIcon,
   EditIcon,
+  LockIcon,
   MaximizeIcon,
-  PrinterIcon,
   ShieldCheckIcon,
   XIcon,
 } from "./Icons";
-import { approveTone, approvedBadge, ghostBtn, primaryTone, tone } from "./ui";
+import { accentBtn, approveTone, approvedBadge, ghostBtn, primaryTone, tone } from "./ui";
 
 type T = (typeof copy)[UiLocale];
 type ViewMode = "read" | "edit";
@@ -110,16 +110,7 @@ export function CounselGate({
     if (!snapshot || !memo || !memo.approvedByCounsel) {
       return;
     }
-    const exportedAt = new Date().toISOString();
-    const markdown = buildMemoMarkdown({
-      snapshot,
-      memo,
-      contractTitle,
-      counselId,
-      exportedAt,
-    });
-    const safeId = snapshot.contractId.replace(/[^\w.-]+/g, "_");
-    downloadTextFile(`${safeId}-approved-memo.md`, markdown);
+    printMemoAsPdf(buildMemoPdfTitle(contractTitle, true));
   }
 
   const displayBody = draft || memo?.bodyEn || memo?.bodyAr || "";
@@ -176,13 +167,14 @@ export function CounselGate({
 
             <CopyButton text={displayBody} label={t.copyMemo} copiedLabel={t.copied} />
 
-            <button type="button" disabled={!memo} className={ghostBtn} onClick={() => window.print()}>
-              <PrinterIcon size={14} />
-              <span>{t.printPdf}</span>
-            </button>
-
-            <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
-              <DownloadIcon size={14} />
+            <button
+              type="button"
+              disabled={!approved}
+              title={!approved ? t.gateLocked : undefined}
+              className={approved ? accentBtn : ghostBtn}
+              onClick={exportMemo}
+            >
+              {approved ? <DownloadIcon size={14} /> : <LockIcon size={14} />}
               <span>{t.exportMemo}</span>
             </button>
           </div>
@@ -319,13 +311,14 @@ export function CounselGate({
 
                     <CopyButton text={displayBody} label={t.copyMemo} copiedLabel={t.copied} />
 
-                    <button type="button" disabled={!memo} className={ghostBtn} onClick={() => window.print()}>
-                      <PrinterIcon size={14} />
-                      <span>{t.printPdf}</span>
-                    </button>
-
-                    <button type="button" disabled={!approved} className={ghostBtn} onClick={exportMemo}>
-                      <DownloadIcon size={14} />
+                    <button
+                      type="button"
+                      disabled={!approved}
+                      title={!approved ? t.gateLocked : undefined}
+                      className={approved ? accentBtn : ghostBtn}
+                      onClick={exportMemo}
+                    >
+                      {approved ? <DownloadIcon size={14} /> : <LockIcon size={14} />}
                       <span>{t.exportMemo}</span>
                     </button>
 
@@ -417,6 +410,7 @@ export function CounselGate({
               contractTitle={contractTitle}
               counselId={counselId}
               findings={findings}
+              draft={draft}
             />,
             document.body,
           )
